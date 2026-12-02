@@ -2,11 +2,11 @@
 // Interactive Token & Byte Savings Calculator for ZeroVisual
 ---
 
-<div class="token-calc-container">
+<div class="token-calc-container zv-panel">
   <div class="calc-header">
     <div class="calc-title-row">
       <h2 id="calculator-heading">Interactive Token &amp; Byte Savings Calculator</h2>
-      <span class="badge-new">9 Vision Providers · Drag &amp; Drop</span>
+      <span class="badge-new zv-mono-chip">9 Vision Providers · Drag &amp; Drop</span>
     </div>
     <p>Estimate Vision LLM token spend and network payload savings for your visual test failures or drop in a real screenshot.</p>
   </div>
@@ -29,7 +29,7 @@
       </div>
 
       <div class="control-group">
-        <span class="control-label" id="preset-group-label">Diff Size Scenario Preset</span>
+        <span class="control-label zv-section-title" id="preset-group-label">Diff Size Scenario Preset</span>
         <div class="scenario-buttons" role="group" aria-labelledby="preset-group-label">
           <button type="button" class="scenario-btn active" aria-pressed="true" data-w="120" data-h="48" data-raw-w="1920" data-raw-h="1080">Button Shift (120×48)</button>
           <button type="button" class="scenario-btn" aria-pressed="false" data-w="380" data-h="140" data-raw-w="390" data-raw-h="844">Mobile Card (380×140)</button>
@@ -92,13 +92,6 @@
 </div>
 
 <style>
-  .token-calc-container {
-    background: var(--zv-surface, #0f141e);
-    border: 1px solid var(--zv-border, #1e2736);
-    border-radius: var(--zv-radius-lg, 14px);
-    padding: 1.5rem;
-  }
-
   @media (min-width: 640px) {
     .token-calc-container {
       padding: 2rem;
@@ -114,10 +107,6 @@
   }
 
   .badge-new {
-    font-size: 0.75rem;
-    font-weight: 600;
-    font-family: var(--sl-font-mono);
-    padding: 0.25rem 0.625rem;
     background: rgba(16, 185, 129, 0.14);
     border: 1px solid rgba(16, 185, 129, 0.3);
     color: #6ee7b7;
@@ -159,13 +148,17 @@
     margin-bottom: 0;
   }
 
-  .control-group label,
-  .control-label {
+  .control-group label {
     display: block;
     font-size: 0.8125rem;
     font-weight: 600;
     color: #cbd5e1;
     margin-bottom: 0.5rem;
+  }
+
+  .control-label {
+    display: block;
+    font-size: 0.8125rem;
   }
 
   .calc-select {
