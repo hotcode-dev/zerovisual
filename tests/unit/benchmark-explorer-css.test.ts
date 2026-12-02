@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import { cssRuleBody } from '../helpers/css-rule-body.js';
+import { readRepoFile } from '../helpers/read-repo-file.js';
 
 // Regression guard for zf-hdz-2c3ea7d9 (Ponytail Rung 6/2): the three button
 // classes in BenchmarkExplorer.astro shared a byte-identical 10-line base
@@ -9,8 +8,6 @@ import { cssRuleBody } from '../helpers/css-rule-body.js';
 // selector and the two identical hover states are grouped. This test pins
 // the consolidated structure so a future "restore the original classes"
 // edit cannot silently reintroduce the duplication.
-const readText = (rel: string): string => readFileSync(fileURLToPath(new URL(`../../${rel}`, import.meta.url)), 'utf8');
-
 const SHARED_PROPS = [
   'min-height: 44px;',
   'padding: 0 0.875rem;',
@@ -25,7 +22,7 @@ const SHARED_PROPS = [
 ];
 
 describe('BenchmarkExplorer.astro button CSS dedupe', () => {
-  const astro = readText('web/src/components/BenchmarkExplorer.astro');
+  const astro = readRepoFile('web/src/components/BenchmarkExplorer.astro');
 
   it('defines a single grouped base rule covering all three button classes', () => {
     const body = cssRuleBody(astro, '.filter-btn, .img-view-tab, .session-mode-btn {');

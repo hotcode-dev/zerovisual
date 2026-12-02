@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
+import { readRepoFile } from '../helpers/read-repo-file.js';
 
 // Regression guard for zf-hdz-591a20fe (Ponytail Rung 2): three CSS property
 // blocks were duplicated near-verbatim between ImageCompare.astro and
@@ -12,11 +12,9 @@ import { describe, it, expect } from 'vitest';
 // copies" edit cannot silently reintroduce the duplication, and pins the
 // component-specific extras so the composition does not silently lose styling.
 // Companion to custom-css-dead-tokens.test.ts and custom-css-hero-buttons.test.ts.
-const readText = (rel: string): string => readFileSync(new URL(`../../${rel}`, import.meta.url), 'utf8');
-
-const css = readText('web/src/styles/custom.css');
-const imageCompare = readText('web/src/components/ImageCompare.astro');
-const tokenCalc = readText('web/src/components/TokenCalculator.astro');
+const css = readRepoFile('web/src/styles/custom.css');
+const imageCompare = readRepoFile('web/src/components/ImageCompare.astro');
+const tokenCalc = readRepoFile('web/src/components/TokenCalculator.astro');
 
 /** Extract the body (between braces) of the first CSS rule whose selector
  *  appears on its own line. Returns null if the selector is not found. */

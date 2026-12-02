@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
+import { readRepoFile } from '../helpers/read-repo-file.js';
 
 // Regression guard for zf-hdz-e0f97d73 (Ponytail Rung 1):
 //  1. The "sessions/ ↗" anchor in BenchmarkExplorer.astro pointed at
@@ -15,7 +16,6 @@ import { describe, it, expect } from 'vitest';
 //     addEventListener registrations were dead double-invokes. Only the
 //     immediate call remains; each setup still runs exactly once.
 const root = fileURLToPath(new URL('../..', import.meta.url));
-const readText = (rel: string): string => readFileSync(join(root, rel), 'utf8');
 
 /** Recursively collect every file under a directory. */
 function listFilesRecursive(dir: string): string[] {
@@ -31,7 +31,7 @@ function listFilesRecursive(dir: string): string[] {
 const countMatches = (src: string, re: RegExp): number => (src.match(re) ?? []).length;
 
 describe('web: dead GitHub sessions/ link removed', () => {
-  const astro = readText('web/src/components/BenchmarkExplorer.astro');
+  const astro = readRepoFile('web/src/components/BenchmarkExplorer.astro');
 
   it('no longer links to the gitignored benchmark/results tree on GitHub', () => {
     expect(astro).not.toContain('benchmark/results');
@@ -53,7 +53,7 @@ describe('web: dead GitHub sessions/ link removed', () => {
   });
 
   it('leaves the local relative ./sessions/ links in benchmark/report.ts untouched', () => {
-    const report = readText('benchmark/report.ts');
+    const report = readRepoFile('benchmark/report.ts');
     expect(report).toContain('./sessions/');
     expect(report).toContain('benchmark/results/sessions');
   });
@@ -64,7 +64,7 @@ describe('web: redundant init event listeners removed', () => {
     ['web/src/components/ImageCompare.astro', 'setupImageCompareTabs'],
     ['web/src/components/TokenCalculator.astro', 'setupCalculator']
   ] as const) {
-    const src = readText(file);
+    const src = readRepoFile(file);
 
     it(`${file} registers no DOMContentLoaded or astro:page-load listeners`, () => {
       expect(src).not.toContain("document.addEventListener('DOMContentLoaded'");

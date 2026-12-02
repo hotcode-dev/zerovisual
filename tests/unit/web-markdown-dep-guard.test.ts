@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
+import { readRepoFile } from '../helpers/read-repo-file.js';
 
 // Regression guard for zf-hdz-1cadcc31 / zf-hdz-35160570 (Ponytail Rung 5 false-positive).
 //
@@ -14,10 +13,9 @@ import { describe, it, expect } from 'vitest';
 // build time without the legacy processor. This test pins that requirement so a
 // future "remove unused @astrojs/markdown-remark" task cannot silently break the
 // docs build under Auto-Merge.
-const readText = (rel: string): string => readFileSync(fileURLToPath(new URL(`../../${rel}`, import.meta.url)), 'utf8');
 
 describe('web @astrojs/markdown-remark guard (required despite zero direct imports)', () => {
-  const pkg = JSON.parse(readText('web/package.json')) as { devDependencies: Record<string, string> };
+  const pkg = JSON.parse(readRepoFile('web/package.json')) as { devDependencies: Record<string, string> };
 
   it('declares @astrojs/markdown-remark in web devDependencies', () => {
     const range = pkg.devDependencies['@astrojs/markdown-remark'];
@@ -36,14 +34,14 @@ describe('web @astrojs/markdown-remark guard (required despite zero direct impor
   });
 
   it('is present in the lockfile so `npm install` actually fetches it', () => {
-    const lock = JSON.parse(readText('web/package-lock.json')) as {
+    const lock = JSON.parse(readRepoFile('web/package-lock.json')) as {
       packages: Record<string, { version?: string }>;
     };
     expect(lock.packages['node_modules/@astrojs/markdown-remark']?.version).toEqual(expect.any(String));
   });
 
   it('is required because the astro config wires up remark/rehype markdown plugins', () => {
-    const config = readText('web/astro.config.mjs');
+    const config = readRepoFile('web/astro.config.mjs');
     expect(config).toMatch(/remarkPlugins:\s*\[\s*remarkMath/);
     expect(config).toMatch(/rehypePlugins:\s*\[\s*rehypeKatex/);
   });
