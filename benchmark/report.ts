@@ -37,7 +37,7 @@ export function latencySavingsPct(before: number, after: number): number {
 // `meanBy` averages it, returning 0 for an empty array.
 const sumBy = <R>(runs: readonly R[], pick: (r: R) => number): number => runs.reduce((s, r) => s + pick(r), 0);
 const meanBy = <R>(runs: readonly R[], pick: (r: R) => number): number =>
-  runs.length ? runs.reduce((s, r) => s + pick(r), 0) / runs.length : 0;
+  runs.length ? sumBy(runs, pick) / runs.length : 0;
 
 export function buildBenchmarkReport(results: BenchmarkRunResult[], model: string, baseUrl: string): string {
   // Compute Aggregate Stats
