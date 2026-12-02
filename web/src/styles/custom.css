@@ -325,6 +325,30 @@ pre {
 	margin-bottom: 0 !important;
 }
 
+/* Shared component utility classes — promoted from property blocks that were
+   duplicated near-verbatim between ImageCompare.astro and TokenCalculator.astro
+   (zf-hdz-591a20fe, Ponytail Rung 2). Components compose these via class name
+   and keep their component-specific extras in their scoped <style> blocks. */
+.zv-panel {
+	background: var(--zv-surface, #0f141e);
+	border: 1px solid var(--zv-border, #1e2736);
+	border-radius: var(--zv-radius-lg, 14px);
+	padding: 1.5rem;
+}
+
+.zv-mono-chip {
+	font-size: 0.75rem;
+	font-weight: 600;
+	font-family: var(--sl-font-mono);
+	padding: 0.25rem 0.625rem;
+}
+
+.zv-section-title {
+	font-weight: 600;
+	color: #cbd5e1;
+	margin-bottom: 0.5rem;
+}
+
 /* Respect Reduced Motion Preferences */
 @media (prefers-reduced-motion: reduce) {
 	*,

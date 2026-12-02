@@ -6,7 +6,7 @@ import wikiDiffMobile from '../assets/wiki-diff-mobile.webp';
 import wikiDiffMobileCrop from '../assets/wiki-diff-mobile-crop.webp';
 ---
 
-<div class="compare-wrapper not-content">
+<div class="compare-wrapper zv-panel not-content">
   <!-- Top Feature Pill -->
   <div class="pill-banner">
     <span class="live-dot" aria-hidden="true"></span>
@@ -89,7 +89,7 @@ import wikiDiffMobileCrop from '../assets/wiki-diff-mobile-crop.webp';
           </svg>
           <span class="url-text">https://www.wikipedia.org/ [Desktop Chrome]</span>
         </div>
-        <div class="test-status-badge fail">
+        <div class="test-status-badge fail zv-mono-chip">
           <span aria-hidden="true">●</span>
           <span>FAILED: wikipedia.spec.ts</span>
         </div>
@@ -193,7 +193,7 @@ import wikiDiffMobileCrop from '../assets/wiki-diff-mobile-crop.webp';
           </svg>
           <span class="url-text">https://www.wikipedia.org/ [iPhone 14 Safari]</span>
         </div>
-        <div class="test-status-badge fail">
+        <div class="test-status-badge fail zv-mono-chip">
           <span aria-hidden="true">●</span>
           <span>FAILED: Mobile Viewport</span>
         </div>
@@ -291,7 +291,7 @@ import wikiDiffMobileCrop from '../assets/wiki-diff-mobile-crop.webp';
 
       <div class="agg-visual-flow">
         <div class="agg-box">
-          <div class="box-title">Desktop Chrome (1280×800)</div>
+          <div class="box-title zv-section-title">Desktop Chrome (1280×800)</div>
           <div class="box-crop">
             <img src={wikiDiffCrop.src} alt="Desktop Wikipedia Crop" loading="lazy" />
           </div>
@@ -301,7 +301,7 @@ import wikiDiffMobileCrop from '../assets/wiki-diff-mobile-crop.webp';
         <div class="agg-operator" aria-hidden="true">+</div>
 
         <div class="agg-box">
-          <div class="box-title">Mobile Safari (390×844)</div>
+          <div class="box-title zv-section-title">Mobile Safari (390×844)</div>
           <div class="box-crop">
             <img src={wikiDiffMobileCrop.src} alt="Mobile Wikipedia Crop" loading="lazy" />
           </div>
@@ -348,10 +348,6 @@ import wikiDiffMobileCrop from '../assets/wiki-diff-mobile-crop.webp';
 
 <style>
   .compare-wrapper {
-    background: var(--zv-surface, #0f141e);
-    border: 1px solid var(--zv-border, #1e2736);
-    border-radius: var(--zv-radius-lg, 14px);
-    padding: 1.5rem;
     position: relative;
     overflow: hidden;
   }
@@ -560,10 +556,6 @@ import wikiDiffMobileCrop from '../assets/wiki-diff-mobile-crop.webp';
     background: rgba(225, 29, 72, 0.14);
     border: 1px solid rgba(251, 113, 133, 0.35);
     color: #fda4af;
-    font-size: 0.75rem;
-    font-weight: 600;
-    font-family: var(--sl-font-mono);
-    padding: 0.25rem 0.625rem;
     border-radius: 6px;
     white-space: nowrap;
   }
@@ -832,9 +824,6 @@ import wikiDiffMobileCrop from '../assets/wiki-diff-mobile-crop.webp';
 
   .box-title {
     font-size: 0.75rem;
-    font-weight: 600;
-    color: #cbd5e1;
-    margin-bottom: 0.5rem;
   }
 
   .box-crop {
