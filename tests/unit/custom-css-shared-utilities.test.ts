@@ -62,6 +62,13 @@ describe('custom.css shared component utilities', () => {
     expect(rule).toContain('color: #cbd5e1;');
     expect(rule).toContain('margin-bottom: 0.5rem;');
   });
+
+  it('.zv-panel carries the promoted 640px desktop padding override', () => {
+    // Previously duplicated in both components' scoped <style> blocks as a
+    // min-width:640px .compare-wrapper / .token-calc-container override
+    // (zf-hdz-686408a7, Ponytail Rung 2).
+    expect(css).toMatch(/@media \(min-width: 640px\) \{\s*\.zv-panel \{\s*padding: 2rem;\s*\}\s*\}/);
+  });
 });
 
 describe('ImageCompare.astro composes the shared utilities', () => {
@@ -76,6 +83,12 @@ describe('ImageCompare.astro composes the shared utilities', () => {
     // Component-specific extras must survive.
     expect(rule).toContain('position: relative;');
     expect(rule).toContain('overflow: hidden;');
+  });
+
+  it('no desktop padding override remains in the scoped <style> (promoted to .zv-panel)', () => {
+    // zf-hdz-686408a7: the min-width:640px padding override moved to
+    // custom.css; it must not be re-added to the component's scoped rule.
+    expect(imageCompare).not.toContain('@media (min-width: 640px)');
   });
 
   it('compose .zv-panel on the compare-wrapper element', () => {
@@ -113,14 +126,13 @@ describe('ImageCompare.astro composes the shared utilities', () => {
 });
 
 describe('TokenCalculator.astro composes the shared utilities', () => {
-  it('token-calc-container has no promoted block left in its scoped rule', () => {
+  it('scoped .token-calc-container rule fully removed; 640px padding now on .zv-panel', () => {
     const rule = extractRule(tokenCalc, '.token-calc-container');
-    // The only remaining occurrence is inside the desktop @media (padding override).
-    expect(rule, '.token-calc-container rule missing').not.toBeNull();
-    expect(rule).not.toContain('background: var(--zv-surface');
-    expect(rule).not.toContain('border: 1px solid var(--zv-border');
-    expect(rule).not.toContain('border-radius: var(--zv-radius-lg');
-    expect(rule).not.toContain('padding: 1.5rem;');
+    // zf-hdz-686408a7: the scoped .token-calc-container rule was only the
+    // desktop @media padding override, which moved to .zv-panel — the
+    // selector no longer appears in the component's <style>.
+    expect(rule, '.token-calc-container rule should be fully removed').toBeNull();
+    expect(tokenCalc).not.toContain('@media (min-width: 640px)');
   });
 
   it('compose .zv-panel on the token-calc-container element', () => {
