@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { readRepoFile } from '../helpers/read-repo-file.js';
 import { HEX_COLOR_RE, extractColorsFromCssValue, parseColor } from '../../src/core/color.js';
 import { parseDesignMd } from '../../src/core/design-md-parser.js';
 
@@ -135,7 +134,7 @@ describe('parseColor (functional formats: alpha-token + percent-L helpers)', () 
   });
 
   it('refactor guard: alpha/L blocks are deduplicated via module-private helpers', () => {
-    const source = fs.readFileSync(fileURLToPath(new URL('../../src/core/color.ts', import.meta.url)), 'utf8');
+    const source = readRepoFile('src/core/color.ts');
     // The 4 copy-pasted "let a = 1; ..." blocks and 2 "let L = parseFloat(...)" blocks are gone.
     expect(source).not.toMatch(/let a = 1;/);
     expect(source).not.toMatch(/let L = parseFloat/);
@@ -144,7 +143,7 @@ describe('parseColor (functional formats: alpha-token + percent-L helpers)', () 
     // Exactly one definition + two call sites of parseMaybePercentToken (oklch/oklab L).
     expect(source.match(/parseMaybePercentToken\(/g)).toHaveLength(3);
     // Helpers stay module-private: not re-exported from the public entry point.
-    const indexSource = fs.readFileSync(fileURLToPath(new URL('../../src/index.ts', import.meta.url)), 'utf8');
+    const indexSource = readRepoFile('src/index.ts');
     expect(indexSource).not.toContain('parseAlphaToken');
     expect(indexSource).not.toContain('parseMaybePercentToken');
   });
