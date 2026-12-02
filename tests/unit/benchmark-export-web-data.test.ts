@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { extractFunctionSource } from '../helpers/extract-function-source.js';
+import { readRepoFile } from '../helpers/read-repo-file.js';
 
 // export-web-data.ts is not importable in unit tests: it is a script that runs
 // exportWebData() on load (filesystem + sharp side effects) and
@@ -11,7 +10,7 @@ import { extractFunctionSource } from '../helpers/extract-function-source.js';
 // transpile it to plain JS, and pin its exact semantics — same technique as
 // benchmark-runner-effective-answer.test.ts.
 
-const source = readFileSync(fileURLToPath(new URL('../../benchmark/export-web-data.ts', import.meta.url)), 'utf8');
+const source = readRepoFile('benchmark/export-web-data.ts');
 
 const buildSessionMetrics = new Function(
   `${

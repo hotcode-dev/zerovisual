@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import { cssRuleBody } from '../helpers/css-rule-body.js';
+import { readRepoFile } from '../helpers/read-repo-file.js';
 
 // Regression guard for zf-hdz-3962e993 (Ponytail Rung 1): six legacy
 // `.action` / `.action.primary` / `.action.secondary` selectors in
@@ -11,7 +10,7 @@ import { cssRuleBody } from '../helpers/css-rule-body.js';
 // future "restore the legacy selectors" edit cannot silently reintroduce the
 // dead rules, and pins the surviving .sl-link-button.* overrides so the hero
 // button styling cannot be lost.
-const css = readFileSync(fileURLToPath(new URL('../../web/src/styles/custom.css', import.meta.url)), 'utf8');
+const css = readRepoFile('web/src/styles/custom.css');
 
 // `.action` as a selector fragment: not followed by a word char or hyphen,
 // so the live `.hero .actions` rule does not trip it.
