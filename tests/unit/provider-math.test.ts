@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import {
   DEFAULT_TARGET_PROVIDER,
@@ -10,6 +8,7 @@ import {
   percentSavings,
   savingsPct
 } from '../../src/core/provider-math.js';
+import { readRepoFile } from '../helpers/read-repo-file.js';
 
 describe('provider-math', () => {
   describe('PROVIDER_SPECS', () => {
@@ -222,7 +221,7 @@ describe('provider-math', () => {
   });
 
   describe('public surface (regression guard for zf-hdz-0f97eaf0)', () => {
-    const src = readFileSync(fileURLToPath(new URL('../../src/core/provider-math.ts', import.meta.url)), 'utf8');
+    const src = readRepoFile('src/core/provider-math.ts');
 
     it('no longer exports ProviderSpec (dead public surface removed)', () => {
       expect(src).not.toMatch(/export\s+interface\s+ProviderSpec\b/);

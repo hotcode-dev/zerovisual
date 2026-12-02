@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
+import { readRepoFile } from '../helpers/read-repo-file.js';
 
 // Regression guard for zf-hdz-0f97eaf0 (Ponytail Rung 1): six ZeroVisual design
 // tokens in web/src/styles/custom.css had zero usage sites anywhere in the repo
@@ -9,7 +8,7 @@ import { describe, it, expect } from 'vitest';
 // edit cannot silently reintroduce the dead definitions, and pins a sample of
 // live tokens so an over-eager cleanup cannot delete tokens that are still in
 // use. Companion to custom-css-hero-buttons.test.ts (zf-hdz-3962e993).
-const css = readFileSync(fileURLToPath(new URL('../../web/src/styles/custom.css', import.meta.url)), 'utf8');
+const css = readRepoFile('web/src/styles/custom.css');
 
 // Exactly the tokens removed by zf-hdz-0f97eaf0.
 const DEAD_TOKENS = [

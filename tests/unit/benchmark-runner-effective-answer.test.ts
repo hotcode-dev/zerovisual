@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { extractFunctionSource } from '../helpers/extract-function-source.js';
+import { readRepoFile } from '../helpers/read-repo-file.js';
 
 // runner.ts is not importable in unit tests: it is a script that kicks off
 // runBenchmark() on load (network + filesystem side effects) and its helpers
@@ -10,7 +9,7 @@ import { extractFunctionSource } from '../helpers/extract-function-source.js';
 // module, we lift the function's actual source out of runner.ts, transpile it
 // to plain JS, and pin its exact semantics.
 
-const runnerSource = readFileSync(fileURLToPath(new URL('../../benchmark/runner.ts', import.meta.url)), 'utf8');
+const runnerSource = readRepoFile('benchmark/runner.ts');
 
 const helperJs = ts.transpileModule(extractFunctionSource(runnerSource, 'runner.ts', 'pickEffectiveAnswer'), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
