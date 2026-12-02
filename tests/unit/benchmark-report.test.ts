@@ -268,6 +268,12 @@ describe('buildBenchmarkReport', () => {
     expect(md).toContain('**0.0 KB**');
     expect(md).toContain('**Comparable**');
 
+    // Critical empty-set semantics (regression guard for the sumBy/meanBy
+    // extraction): empty latency must render the number 0 as "0 ms", while
+    // empty accuracy must render the string '0' as "0%" — never "0.0%".
+    expect(md).toContain('| **Average Roundtrip Latency** | **0 ms** | **0 ms** | **Comparable** |');
+    expect(md).toContain('| **Average Triage Accuracy** | **0%** | **0%** | **+0.0% Accuracy** |');
+
     const rows = perCaseTableRows(md);
     expect(rows).toEqual([
       '| Test Case | Mode | Resolution | Payload | Total Tokens | Image Tokens | Latency | Accuracy |',
