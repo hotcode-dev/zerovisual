@@ -336,6 +336,15 @@ pre {
 	padding: 1.5rem;
 }
 
+/* Desktop padding override, promoted from ImageCompare.astro and
+   TokenCalculator.astro scoped <style> blocks (zf-hdz-686408a7,
+   Ponytail Rung 2) — both panels compose .zv-panel. */
+@media (min-width: 640px) {
+	.zv-panel {
+		padding: 2rem;
+	}
+}
+
 .zv-mono-chip {
 	font-size: 0.75rem;
 	font-weight: 600;
