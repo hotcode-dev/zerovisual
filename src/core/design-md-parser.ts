@@ -62,6 +62,18 @@ const GENERIC_FONT_FAMILIES = new Set([
   'unset'
 ]);
 
+// Extract px/rem dimension values from a line (rem x16 -> px); adds in-range to `out`.
+function addDimValues(line: string, out: Set<number>, min: number, max: number): void {
+  for (const m of line.matchAll(/\b(\d+(?:\.\d+)?)px\b/gi)) {
+    const val = Math.round(parseFloat(m[1]!));
+    if (val >= min && val <= max) out.add(val);
+  }
+  for (const m of line.matchAll(/\b(\d+(?:\.\d+)?)rem\b/gi)) {
+    const val = Math.round(parseFloat(m[1]!) * 16);
+    if (val >= min && val <= max) out.add(val);
+  }
+}
+
 /**
  * Parses a DESIGN.md document (used by Impeccable) into structured design tokens
  * for deterministic rendered DOM drift checking and AI-slop exemption ("the brief wins").
@@ -152,25 +164,11 @@ export function parseDesignMd(markdownContent: string): DesignMdSpec {
     const isFontSizeLine = inTypoSection || /font-size|type\s+scale|size\s+ramp|text-/i.test(line);
 
     if (isRadiusLine) {
-      for (const pxMatch of line.matchAll(/\b(\d+(?:\.\d+)?)px\b/gi)) {
-        const val = Math.round(parseFloat(pxMatch[1]!));
-        if (val >= 0 && val <= 9999) radiiPx.add(val);
-      }
-      for (const remMatch of line.matchAll(/\b(\d+(?:\.\d+)?)rem\b/gi)) {
-        const val = Math.round(parseFloat(remMatch[1]!) * 16);
-        if (val >= 0 && val <= 9999) radiiPx.add(val);
-      }
+      addDimValues(line, radiiPx, 0, 9999);
     }
 
     if (isFontSizeLine && !/radius|border|padding|margin|gap/i.test(line)) {
-      for (const pxMatch of line.matchAll(/\b(\d+(?:\.\d+)?)px\b/gi)) {
-        const val = Math.round(parseFloat(pxMatch[1]!));
-        if (val >= 8 && val <= 160) fontSizesPx.add(val);
-      }
-      for (const remMatch of line.matchAll(/\b(\d+(?:\.\d+)?)rem\b/gi)) {
-        const val = Math.round(parseFloat(remMatch[1]!) * 16);
-        if (val >= 8 && val <= 160) fontSizesPx.add(val);
-      }
+      addDimValues(line, fontSizesPx, 8, 160);
     }
   }
 
