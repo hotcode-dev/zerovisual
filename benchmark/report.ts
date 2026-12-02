@@ -32,32 +32,37 @@ export function latencySavingsPct(before: number, after: number): number {
   return Math.round(percentSavings(before, after));
 }
 
+// Module-local aggregation helpers (Ponytail Rung 2 — dedupe the ten inline
+// `reduce` copies that followed). `sumBy` sums a picked numeric field;
+// `meanBy` averages it, returning 0 for an empty array.
+const sumBy = <R>(runs: readonly R[], pick: (r: R) => number): number => runs.reduce((s, r) => s + pick(r), 0);
+const meanBy = <R>(runs: readonly R[], pick: (r: R) => number): number =>
+  runs.length ? runs.reduce((s, r) => s + pick(r), 0) / runs.length : 0;
+
 export function buildBenchmarkReport(results: BenchmarkRunResult[], model: string, baseUrl: string): string {
   // Compute Aggregate Stats
   const rawRuns = results.filter(r => r.mode === 'without_zerovisual');
   const optRuns = results.filter(r => r.mode === 'with_zerovisual');
 
-  const totalRawTokens = rawRuns.reduce((sum, r) => sum + r.totalTokens, 0);
-  const totalOptTokens = optRuns.reduce((sum, r) => sum + r.totalTokens, 0);
+  const totalRawTokens = sumBy(rawRuns, r => r.totalTokens);
+  const totalOptTokens = sumBy(optRuns, r => r.totalTokens);
   const totalTokenSavings = savingsPct(totalRawTokens, totalOptTokens, '0');
 
-  const totalRawImgTokens = rawRuns.reduce((sum, r) => sum + r.imageTokens, 0);
-  const totalOptImgTokens = optRuns.reduce((sum, r) => sum + r.imageTokens, 0);
+  const totalRawImgTokens = sumBy(rawRuns, r => r.imageTokens);
+  const totalOptImgTokens = sumBy(optRuns, r => r.imageTokens);
   const totalImgTokenSavings = savingsPct(totalRawImgTokens, totalOptImgTokens, '0');
 
-  const totalRawBytes = rawRuns.reduce((sum, r) => sum + r.imagePayloadBytes, 0);
-  const totalOptBytes = optRuns.reduce((sum, r) => sum + r.imagePayloadBytes, 0);
+  const totalRawBytes = sumBy(rawRuns, r => r.imagePayloadBytes);
+  const totalOptBytes = sumBy(optRuns, r => r.imagePayloadBytes);
   const totalByteSavings = savingsPct(totalRawBytes, totalOptBytes, '0');
 
-  const avgRawLatency =
-    rawRuns.length > 0 ? Math.round(rawRuns.reduce((sum, r) => sum + r.latencyMs, 0) / rawRuns.length) : 0;
-  const avgOptLatency =
-    optRuns.length > 0 ? Math.round(optRuns.reduce((sum, r) => sum + r.latencyMs, 0) / optRuns.length) : 0;
+  const avgRawLatency = Math.round(meanBy(rawRuns, r => r.latencyMs));
+  const avgOptLatency = Math.round(meanBy(optRuns, r => r.latencyMs));
 
-  const avgRawAccuracy =
-    rawRuns.length > 0 ? (rawRuns.reduce((sum, r) => sum + r.accuracyScore, 0) / rawRuns.length).toFixed(1) : '0';
-  const avgOptAccuracy =
-    optRuns.length > 0 ? (optRuns.reduce((sum, r) => sum + r.accuracyScore, 0) / optRuns.length).toFixed(1) : '0';
+  // Keep the empty-guard on accuracy: an empty array must render the string
+  // '0' (NOT meanBy's 0 → '0.0'), preserving the report's byte-stable output.
+  const avgRawAccuracy = rawRuns.length ? meanBy(rawRuns, r => r.accuracyScore).toFixed(1) : '0';
+  const avgOptAccuracy = optRuns.length ? meanBy(optRuns, r => r.accuracyScore).toFixed(1) : '0';
 
   // Build Markdown Report
   let md = `# 📊 ZeroVisual Empirical Benchmark Report\n\n`;
