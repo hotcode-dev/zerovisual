@@ -487,3 +487,68 @@ describe('Deterministic UI Heuristic Linter', () => {
     });
   });
 });
+
+describe('parseDesignMd dimension extraction (shared px/rem helper)', () => {
+  it('extracts exact px values from radius lines within 0..9999 bounds', () => {
+    const spec = parseDesignMd(`
+# Design
+## Radius
+- Card: 12px
+- Pill: 9999px
+- Subtle: 0px
+- Out: 10000px
+`);
+    expect(spec.radiiPx).toEqual([0, 12, 9999]);
+    expect(spec.fontSizesPx).toEqual([]);
+  });
+
+  it('rounds decimal px values and rem values (x16) into radiiPx', () => {
+    const spec = parseDesignMd(`
+# Design
+## Radius
+- A: 12.4px
+- B: 12.6px
+- C: 0.5rem
+- D: 0.25rem
+`);
+    expect(spec.radiiPx).toEqual([4, 8, 12, 13]);
+  });
+
+  it('extracts font sizes from typography lines within 8..160 bounds and skips lines containing excluded keywords', () => {
+    const spec = parseDesignMd(`
+# Design
+## Typography
+- Body: 16px
+- Display: 40px
+- Small: 0.75rem
+- Micro: 7px
+- Huge: 161px
+- Padding: 24px
+- text-scale: 8px, 160px
+`);
+    expect(spec.fontSizesPx).toEqual([8, 12, 16, 40, 160]);
+    expect(spec.radiiPx).toEqual([]);
+  });
+
+  it('matches px/rem units case-insensitively', () => {
+    const spec = parseDesignMd(`
+# Design
+## Radius
+- Corner caps: 8PX
+- Corner rem: 0.5REM
+`);
+    expect(spec.radiiPx).toEqual([8]);
+  });
+
+  it('stops collecting dimensions after leaving a dimension section', () => {
+    const spec = parseDesignMd(`
+# Design
+## Radius
+- Card: 12px
+## Palette
+- Ink: 24px
+`);
+    expect(spec.radiiPx).toEqual([12]);
+    expect(spec.fontSizesPx).toEqual([]);
+  });
+});
