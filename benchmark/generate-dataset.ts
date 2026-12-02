@@ -5,6 +5,21 @@ import sharp from 'sharp';
 import { detectDiffBoundingBox } from '../src/core/image-optimizer.js';
 import { BENCHMARK_CROP_PADDING_PX } from './provider.js';
 import type { GroundTruth } from './types.js';
+/** Wrap CSS + body in the standard benchmark HTML document skeleton. */
+function htmlPage(css: string, body: string): string {
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+${css}
+  </style>
+</head>
+<body>
+${body}
+</body>
+</html>`;
+}
 
 interface BenchmarkCaseConfig {
   id: string;
@@ -69,12 +84,8 @@ const cases: BenchmarkCaseConfig[] = [
     name: 'Wikipedia Portal Search Bar Shift',
     category: 'Layout Shift / Component Offset',
     viewport: { width: 1280, height: 800 },
-    baselineHtml: `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    baselineHtml: htmlPage(
+      `    * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #fff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 800px; }
     .logo { text-align: center; margin-bottom: 24px; }
     .logo h1 { font-size: 32px; font-weight: 400; letter-spacing: 2px; }
@@ -84,11 +95,8 @@ const cases: BenchmarkCaseConfig[] = [
     .search-input { flex: 1; padding: 12px 16px; border: none; font-size: 16px; outline: none; }
     .search-lang { padding: 0 12px; display: flex; align-items: center; border-left: 1px solid #c8ccd1; color: #555; font-size: 14px; }
     .search-btn { background: #36c; color: #fff; border: none; padding: 0 20px; font-weight: bold; cursor: pointer; }
-    footer { margin-top: 60px; font-size: 12px; color: #72777d; }
-  </style>
-</head>
-<body>
-  <div class="logo">
+    footer { margin-top: 60px; font-size: 12px; color: #72777d; }`,
+      `  <div class="logo">
     <h1>WIKIPEDIA</h1>
     <p>The Free Encyclopedia</p>
   </div>
@@ -98,15 +106,10 @@ const cases: BenchmarkCaseConfig[] = [
     <div class="search-lang">EN ▼</div>
     <button class="search-btn">Search</button>
   </div>
-  <footer>Wikipedia is hosted by the Wikimedia Foundation</footer>
-</body>
-</html>`,
-    actualHtml: `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+  <footer>Wikipedia is hosted by the Wikimedia Foundation</footer>`
+    ),
+    actualHtml: htmlPage(
+      `    * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #fff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 800px; }
     .logo { text-align: center; margin-bottom: 24px; }
     .logo h1 { font-size: 32px; font-weight: 400; letter-spacing: 2px; }
@@ -117,11 +120,8 @@ const cases: BenchmarkCaseConfig[] = [
     .search-input { flex: 1; padding: 24px 16px; border: none; font-size: 16px; outline: none; }
     .search-lang { padding: 0 12px; display: flex; align-items: center; border-left: 1px solid #c8ccd1; color: #555; font-size: 14px; }
     .search-btn { background: #e11d48; color: #fff; border: none; padding: 0 10px; font-weight: bold; cursor: pointer; }
-    footer { margin-top: 60px; font-size: 12px; color: #72777d; }
-  </style>
-</head>
-<body>
-  <div class="logo">
+    footer { margin-top: 60px; font-size: 12px; color: #72777d; }`,
+      `  <div class="logo">
     <h1>WIKIPEDIA</h1>
     <p>The Free Encyclopedia</p>
   </div>
@@ -131,9 +131,8 @@ const cases: BenchmarkCaseConfig[] = [
     <div class="search-lang">EN ▼</div>
     <button class="search-btn">Search</button>
   </div>
-  <footer>Wikipedia is hosted by the Wikimedia Foundation</footer>
-</body>
-</html>`,
+  <footer>Wikipedia is hosted by the Wikimedia Foundation</footer>`
+    ),
     groundTruth: {
       defect:
         'The .search-box container is shifted right by 60px with red border, input height expanded by 24px padding, and search button color changed to red.',
@@ -151,38 +150,26 @@ const cases: BenchmarkCaseConfig[] = [
     name: 'GitHub Pull Request Merge Card Regression',
     category: 'Button Layout Shift / Sizing',
     viewport: { width: 1280, height: 800 },
-    baselineHtml: `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    baselineHtml: htmlPage(
+      `    * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #0d1117; color: #e6edf3; font-family: -apple-system, BlinkMacSystemFont, sans-serif; padding: 40px; }
     .header { font-size: 24px; font-weight: 600; margin-bottom: 20px; }
     .merge-card { background: #161b22; border: 1px solid #30363d; border-radius: 6px; padding: 20px; max-width: 800px; }
     .checks { display: flex; align-items: center; gap: 8px; color: #3fb950; font-size: 14px; font-weight: 600; margin-bottom: 12px; }
     .merge-row { display: flex; align-items: center; justify-content: space-between; }
     .desc { font-size: 13px; color: #8b949e; }
-    .btn-merge { background: #238636; color: #fff; font-size: 14px; font-weight: 600; padding: 9px 18px; border: 1px solid rgba(240,246,252,0.1); border-radius: 6px; cursor: pointer; }
-  </style>
-</head>
-<body>
-  <div class="header">feat(auth): add OAuth2 token refresh #104</div>
+    .btn-merge { background: #238636; color: #fff; font-size: 14px; font-weight: 600; padding: 9px 18px; border: 1px solid rgba(240,246,252,0.1); border-radius: 6px; cursor: pointer; }`,
+      `  <div class="header">feat(auth): add OAuth2 token refresh #104</div>
   <div class="merge-card">
     <div class="checks">✓ All checks have passed (8 successful)</div>
     <div class="merge-row">
       <div class="desc">Merging will update master branch and trigger deployment.</div>
       <button class="btn-merge">Merge pull request</button>
     </div>
-  </div>
-</body>
-</html>`,
-    actualHtml: `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+  </div>`
+    ),
+    actualHtml: htmlPage(
+      `    * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #0d1117; color: #e6edf3; font-family: -apple-system, BlinkMacSystemFont, sans-serif; padding: 40px; }
     .header { font-size: 24px; font-weight: 600; margin-bottom: 20px; }
     .merge-card { background: #161b22; border: 1px solid #30363d; border-radius: 6px; padding: 20px; max-width: 800px; }
@@ -190,20 +177,16 @@ const cases: BenchmarkCaseConfig[] = [
     .merge-row { display: flex; align-items: center; justify-content: space-between; }
     .desc { font-size: 13px; color: #8b949e; }
     /* REGRESSION: Button padding blown up and background changed to orange */
-    .btn-merge { background: #d97706; color: #fff; font-size: 18px; font-weight: 600; padding: 24px 36px; border: 2px dashed #f59e0b; border-radius: 12px; cursor: pointer; }
-  </style>
-</head>
-<body>
-  <div class="header">feat(auth): add OAuth2 token refresh #104</div>
+    .btn-merge { background: #d97706; color: #fff; font-size: 18px; font-weight: 600; padding: 24px 36px; border: 2px dashed #f59e0b; border-radius: 12px; cursor: pointer; }`,
+      `  <div class="header">feat(auth): add OAuth2 token refresh #104</div>
   <div class="merge-card">
     <div class="checks">✓ All checks have passed (8 successful)</div>
     <div class="merge-row">
       <div class="desc">Merging will update master branch and trigger deployment.</div>
       <button class="btn-merge">Merge pull request</button>
     </div>
-  </div>
-</body>
-</html>`,
+  </div>`
+    ),
     groundTruth: {
       defect:
         'The .btn-merge button has an oversized padding (24px 36px), orange background (#d97706), and dashed border instead of the canonical GitHub green button.',
@@ -221,12 +204,8 @@ const cases: BenchmarkCaseConfig[] = [
     name: 'SaaS Pricing Card Contrast Violation',
     category: 'Accessibility / Color Contrast Failure',
     viewport: { width: 1280, height: 800 },
-    baselineHtml: `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    baselineHtml: htmlPage(
+      `    * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, sans-serif; padding: 60px; display: flex; justify-content: center; }
     .pricing-grid { display: grid; grid-template-columns: repeat(3, 260px); gap: 24px; }
     .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 32px 24px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
@@ -237,11 +216,8 @@ const cases: BenchmarkCaseConfig[] = [
     .cta-btn { width: 100%; padding: 12px; border-radius: 8px; font-weight: 700; border: none; cursor: pointer; }
     .cta-free { background: #f1f5f9; color: #334155; }
     .cta-pro { background: #6366f1; color: #ffffff; }
-    .cta-ent { background: #0f172a; color: #ffffff; }
-  </style>
-</head>
-<body>
-  <div class="pricing-grid">
+    .cta-ent { background: #0f172a; color: #ffffff; }`,
+      `  <div class="pricing-grid">
     <div class="card">
       <div class="plan">Starter</div>
       <div class="price">$0</div>
@@ -260,15 +236,10 @@ const cases: BenchmarkCaseConfig[] = [
       <ul class="features"><li>Dedicated VPC</li><li>Custom Integrations</li></ul>
       <button class="cta-btn cta-ent">Contact Sales</button>
     </div>
-  </div>
-</body>
-</html>`,
-    actualHtml: `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+  </div>`
+    ),
+    actualHtml: htmlPage(
+      `    * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, sans-serif; padding: 60px; display: flex; justify-content: center; }
     .pricing-grid { display: grid; grid-template-columns: repeat(3, 260px); gap: 24px; }
     .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 32px 24px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
@@ -280,11 +251,8 @@ const cases: BenchmarkCaseConfig[] = [
     .cta-free { background: #f1f5f9; color: #334155; }
     /* REGRESSION: Extreme contrast failure on Pro CTA button (#e2e8f0 on #cbd5e1) */
     .cta-pro { background: #e2e8f0; color: #cbd5e1; }
-    .cta-ent { background: #0f172a; color: #ffffff; }
-  </style>
-</head>
-<body>
-  <div class="pricing-grid">
+    .cta-ent { background: #0f172a; color: #ffffff; }`,
+      `  <div class="pricing-grid">
     <div class="card">
       <div class="plan">Starter</div>
       <div class="price">$0</div>
@@ -303,9 +271,8 @@ const cases: BenchmarkCaseConfig[] = [
       <ul class="features"><li>Dedicated VPC</li><li>Custom Integrations</li></ul>
       <button class="cta-btn cta-ent">Contact Sales</button>
     </div>
-  </div>
-</body>
-</html>`,
+  </div>`
+    ),
     groundTruth: {
       defect:
         'The Pro plan CTA button (.cta-pro) has illegible low contrast: light gray text (#cbd5e1) on light gray background (#e2e8f0), violating WCAG 2.1 AA.',
@@ -323,38 +290,26 @@ const cases: BenchmarkCaseConfig[] = [
     name: 'E-Commerce Checkout Total & Button Collision',
     category: 'Layout Collision / Margin Collapse',
     viewport: { width: 1280, height: 800 },
-    baselineHtml: `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    baselineHtml: htmlPage(
+      `    * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, sans-serif; display: flex; align-items: center; justify-content: center; height: 800px; }
     .checkout-modal { background: #fff; border-radius: 16px; padding: 32px; width: 440px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
     .modal-title { font-size: 20px; font-weight: 700; margin-bottom: 20px; }
     .line-item { display: flex; justify-content: space-between; font-size: 14px; color: #64748b; margin-bottom: 12px; }
     .divider { border-top: 1px dashed #cbd5e1; margin: 16px 0; }
     .total-row { display: flex; justify-content: space-between; font-size: 18px; font-weight: 800; color: #0f172a; margin-bottom: 24px; }
-    .btn-pay { width: 100%; background: #10b981; color: #fff; padding: 14px; border: none; border-radius: 8px; font-size: 16px; font-weight: 700; cursor: pointer; }
-  </style>
-</head>
-<body>
-  <div class="checkout-modal">
+    .btn-pay { width: 100%; background: #10b981; color: #fff; padding: 14px; border: none; border-radius: 8px; font-size: 16px; font-weight: 700; cursor: pointer; }`,
+      `  <div class="checkout-modal">
     <div class="modal-title">Order Summary</div>
     <div class="line-item"><span>Vision Token Pack</span><span>$49.00</span></div>
     <div class="line-item"><span>Estimated Tax</span><span>$4.41</span></div>
     <div class="divider"></div>
     <div class="total-row"><span>Total Due</span><span>$53.41</span></div>
     <button class="btn-pay">Pay $53.41 Now</button>
-  </div>
-</body>
-</html>`,
-    actualHtml: `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+  </div>`
+    ),
+    actualHtml: htmlPage(
+      `    * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, sans-serif; display: flex; align-items: center; justify-content: center; height: 800px; }
     .checkout-modal { background: #fff; border-radius: 16px; padding: 32px; width: 440px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
     .modal-title { font-size: 20px; font-weight: 700; margin-bottom: 20px; }
@@ -362,20 +317,16 @@ const cases: BenchmarkCaseConfig[] = [
     .divider { border-top: 1px dashed #cbd5e1; margin: 16px 0; }
     /* REGRESSION: Negative margin causing Total Due to collide and overlap button */
     .total-row { display: flex; justify-content: space-between; font-size: 18px; font-weight: 800; color: #0f172a; margin-bottom: -32px; position: relative; z-index: 2; }
-    .btn-pay { width: 100%; background: #10b981; color: #fff; padding: 14px; border: none; border-radius: 8px; font-size: 16px; font-weight: 700; cursor: pointer; }
-  </style>
-</head>
-<body>
-  <div class="checkout-modal">
+    .btn-pay { width: 100%; background: #10b981; color: #fff; padding: 14px; border: none; border-radius: 8px; font-size: 16px; font-weight: 700; cursor: pointer; }`,
+      `  <div class="checkout-modal">
     <div class="modal-title">Order Summary</div>
     <div class="line-item"><span>Vision Token Pack</span><span>$49.00</span></div>
     <div class="line-item"><span>Estimated Tax</span><span>$4.41</span></div>
     <div class="divider"></div>
     <div class="total-row"><span>Total Due</span><span>$53.41</span></div>
     <button class="btn-pay">Pay $53.41 Now</button>
-  </div>
-</body>
-</html>`,
+  </div>`
+    ),
     groundTruth: {
       defect:
         'The .total-row text overlaps directly on top of the .btn-pay button due to negative margin-bottom: -32px.',
@@ -393,37 +344,25 @@ const cases: BenchmarkCaseConfig[] = [
     name: 'Dashboard KPI Metric Overflow and Clipping',
     category: 'Text Overflow / Component Clipping',
     viewport: { width: 1280, height: 800 },
-    baselineHtml: `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    baselineHtml: htmlPage(
+      `    * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #0f172a; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, sans-serif; padding: 40px; }
     .dash-header { font-size: 22px; font-weight: 700; margin-bottom: 24px; }
     .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
     .kpi-card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; overflow: hidden; }
     .kpi-label { font-size: 13px; color: #94a3b8; font-weight: 600; text-transform: uppercase; margin-bottom: 8px; }
     .kpi-val { font-size: 28px; font-weight: 800; color: #fff; margin-bottom: 8px; }
-    .kpi-sub { font-size: 12px; color: #10b981; font-weight: 600; }
-  </style>
-</head>
-<body>
-  <div class="dash-header">Production Telemetry</div>
+    .kpi-sub { font-size: 12px; color: #10b981; font-weight: 600; }`,
+      `  <div class="dash-header">Production Telemetry</div>
   <div class="kpi-grid">
     <div class="kpi-card"><div class="kpi-label">Tokens Saved</div><div class="kpi-val">94.2%</div><div class="kpi-sub">↑ 4.1% vs avg</div></div>
     <div class="kpi-card"><div class="kpi-label">Active Agents</div><div class="kpi-val">12,450</div><div class="kpi-sub">↑ 14% this week</div></div>
     <div class="kpi-card"><div class="kpi-label">Payload P95</div><div class="kpi-val">34 KB</div><div class="kpi-sub">↓ 98% reduced</div></div>
     <div class="kpi-card"><div class="kpi-label">Cost per Diff</div><div class="kpi-val">$0.0002</div><div class="kpi-sub">Zero API Keys</div></div>
-  </div>
-</body>
-</html>`,
-    actualHtml: `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+  </div>`
+    ),
+    actualHtml: htmlPage(
+      `    * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #0f172a; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, sans-serif; padding: 40px; }
     .dash-header { font-size: 22px; font-weight: 700; margin-bottom: 24px; }
     .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
@@ -432,19 +371,15 @@ const cases: BenchmarkCaseConfig[] = [
     .kpi-val { font-size: 28px; font-weight: 800; color: #fff; margin-bottom: 8px; }
     .kpi-sub { font-size: 12px; color: #10b981; font-weight: 600; }
     /* REGRESSION: Second card font-size blown up to 64px causing text clipping and overflow */
-    .kpi-card:nth-child(2) .kpi-val { font-size: 64px; line-height: 1; color: #f43f5e; white-space: nowrap; }
-  </style>
-</head>
-<body>
-  <div class="dash-header">Production Telemetry</div>
+    .kpi-card:nth-child(2) .kpi-val { font-size: 64px; line-height: 1; color: #f43f5e; white-space: nowrap; }`,
+      `  <div class="dash-header">Production Telemetry</div>
   <div class="kpi-grid">
     <div class="kpi-card"><div class="kpi-label">Tokens Saved</div><div class="kpi-val">94.2%</div><div class="kpi-sub">↑ 4.1% vs avg</div></div>
     <div class="kpi-card"><div class="kpi-label">Active Agents</div><div class="kpi-val">12,450</div><div class="kpi-sub">↑ 14% this week</div></div>
     <div class="kpi-card"><div class="kpi-label">Payload P95</div><div class="kpi-val">34 KB</div><div class="kpi-sub">↓ 98% reduced</div></div>
     <div class="kpi-card"><div class="kpi-label">Cost per Diff</div><div class="kpi-val">$0.0002</div><div class="kpi-sub">Zero API Keys</div></div>
-  </div>
-</body>
-</html>`,
+  </div>`
+    ),
     groundTruth: {
       defect:
         'The "Active Agents" metric font size is oversized (64px) and colored red, causing it to clip and break the card layout.',
@@ -463,57 +398,41 @@ const cases: BenchmarkCaseConfig[] = [
     category: 'Mobile Responsive / Viewport Overflow',
     viewport: { width: 390, height: 844 },
     device: 'iPhone 14',
-    baselineHtml: `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    baselineHtml: htmlPage(
+      `    * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #0d1117; color: #e6edf3; font-family: -apple-system, BlinkMacSystemFont, sans-serif; width: 390px; height: 844px; overflow: hidden; }
     .nav { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid #30363d; background: #161b22; }
     .brand { font-size: 16px; font-weight: 700; color: #58a6ff; }
     .hamburger { width: 32px; height: 32px; background: #21262d; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #c9d1d9; font-size: 18px; border: 1px solid #30363d; }
     .content { padding: 24px 20px; }
-    .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
-  </style>
-</head>
-<body>
-  <div class="nav">
+    .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 16px; margin-bottom: 16px; }`,
+      `  <div class="nav">
     <div class="brand">ZeroVisual</div>
     <div class="hamburger">☰</div>
   </div>
   <div class="content">
     <div class="card">Mobile Dashboard View</div>
     <div class="card">Real-Time QA Stream</div>
-  </div>
-</body>
-</html>`,
-    actualHtml: `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+  </div>`
+    ),
+    actualHtml: htmlPage(
+      `    * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #0d1117; color: #e6edf3; font-family: -apple-system, BlinkMacSystemFont, sans-serif; width: 390px; height: 844px; overflow: hidden; }
     .nav { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid #30363d; background: #161b22; }
     .brand { font-size: 16px; font-weight: 700; color: #58a6ff; }
     /* REGRESSION: Negative margin-right pushes hamburger button outside mobile viewport */
     .hamburger { width: 48px; height: 48px; margin-right: -36px; background: #e11d48; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 22px; border: 2px solid #f43f5e; }
     .content { padding: 24px 20px; }
-    .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
-  </style>
-</head>
-<body>
-  <div class="nav">
+    .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 16px; margin-bottom: 16px; }`,
+      `  <div class="nav">
     <div class="brand">ZeroVisual</div>
     <div class="hamburger">☰</div>
   </div>
   <div class="content">
     <div class="card">Mobile Dashboard View</div>
     <div class="card">Real-Time QA Stream</div>
-  </div>
-</body>
-</html>`,
+  </div>`
+    ),
     groundTruth: {
       defect:
         'The .hamburger button has margin-right: -36px pushing it off the right edge of the mobile screen, with red background (#e11d48).',
