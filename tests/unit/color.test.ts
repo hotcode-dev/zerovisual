@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { readRepoFile } from '../helpers/read-repo-file.js';
 import { HEX_COLOR_RE, extractColorsFromCssValue, parseColor } from '../../src/core/color.js';
 import { parseDesignMd } from '../../src/core/design-md-parser.js';
 
@@ -74,5 +75,76 @@ describe('parseDesignMd (hex branch via shared regex)', () => {
     const md = parseDesignMd('Colors: `#ff6600` and `#00ccff`');
     const css = extractColorsFromCssValue('a #ff6600 b #00ccff c');
     expect(md.colors.map(c => c.rgb)).toEqual(css);
+  });
+});
+
+describe('parseColor (functional formats: alpha-token + percent-L helpers)', () => {
+  it('rgb/rgba: missing alpha defaults to 1', () => {
+    expect(parseColor('rgb(255, 0, 0)')).toEqual({ r: 255, g: 0, b: 0, a: 1 });
+    expect(parseColor('rgba(0, 255, 0, 1)')).toEqual({ r: 0, g: 255, b: 0, a: 1 });
+  });
+
+  it('rgb/rgba: decimal alpha is passed through unchanged', () => {
+    expect(parseColor('rgba(0, 0, 255, 0.25)')).toEqual({ r: 0, g: 0, b: 255, a: 0.25 });
+  });
+
+  it('rgb/rgba: percent alpha equals its decimal equivalent', () => {
+    expect(parseColor('rgb(255, 0, 0, 50%)').a).toBe(0.5);
+    expect(parseColor('rgb(255, 0, 0, 50%)')).toEqual(parseColor('rgb(255, 0, 0, 0.5)'));
+    // space-separated modern syntax goes through the same alpha path
+    expect(parseColor('rgb(255 0 0 / 50%)').a).toBe(0.5);
+  });
+
+  it('hsl/hsla: missing alpha defaults to 1 and colors are exact', () => {
+    expect(parseColor('hsl(0, 100%, 50%)')).toEqual({ r: 255, g: 0, b: 0, a: 1 });
+  });
+
+  it('hsl/hsla: decimal and percent alpha both parse to 0.5', () => {
+    expect(parseColor('hsla(120, 100%, 50%, 0.5)')).toEqual({ r: 0, g: 255, b: 0, a: 0.5 });
+    expect(parseColor('hsl(120, 100%, 50%, 50%)')).toEqual(parseColor('hsl(120, 100%, 50%, 0.5)'));
+  });
+
+  it('oklch: percent lightness equals absolute lightness (byte-identical output)', () => {
+    expect(parseColor('oklch(50% 0.2 260)')).toEqual(parseColor('oklch(0.5 0.2 260)'));
+  });
+
+  it('oklch: missing alpha defaults to 1; percent and decimal alpha agree', () => {
+    expect(parseColor('oklch(50% 0.2 260)').a).toBe(1);
+    expect(parseColor('oklch(50% 0.2 260 / 50%)').a).toBe(0.5);
+    expect(parseColor('oklch(0.5 0.2 260 / 50%)')).toEqual(parseColor('oklch(0.5 0.2 260 / 0.5)'));
+  });
+
+  it('oklab: percent lightness equals absolute lightness (byte-identical output)', () => {
+    expect(parseColor('oklab(50% 0.1 0.2)')).toEqual(parseColor('oklab(0.5 0.1 0.2)'));
+  });
+
+  it('oklab: missing alpha defaults to 1; percent and decimal alpha agree', () => {
+    expect(parseColor('oklab(0.5 0.1 0.2)').a).toBe(1);
+    expect(parseColor('oklab(0.5 0.1 0.2 / 50%)').a).toBe(0.5);
+    expect(parseColor('oklab(0.5 0.1 0.2 / 50%)')).toEqual(parseColor('oklab(0.5 0.1 0.2 / 0.5)'));
+  });
+
+  it('edge tokens: 0% and 100% alpha, and 0% lightness', () => {
+    expect(parseColor('rgb(1, 2, 3, 0%)').a).toBe(0);
+    expect(parseColor('rgb(1, 2, 3, 100%)').a).toBe(1);
+    expect(parseColor('hsl(0, 100%, 0%)')).toEqual({ r: 0, g: 0, b: 0, a: 1 });
+    // oklch/oklab with 0% L hit the percent branch of parseMaybePercentToken
+    expect(parseColor('oklch(0% 0 0)')).toEqual(parseColor('oklch(0 0 0)'));
+    expect(parseColor('oklab(0% 0 0)')).toEqual(parseColor('oklab(0 0 0)'));
+  });
+
+  it('refactor guard: alpha/L blocks are deduplicated via module-private helpers', () => {
+    const source = readRepoFile('src/core/color.ts');
+    // The 4 copy-pasted "let a = 1; ..." blocks and 2 "let L = parseFloat(...)" blocks are gone.
+    expect(source).not.toMatch(/let a = 1;/);
+    expect(source).not.toMatch(/let L = parseFloat/);
+    // Exactly one definition + four call sites of parseAlphaToken (rgb/hsl/oklch/oklab).
+    expect(source.match(/parseAlphaToken\(/g)).toHaveLength(5);
+    // Exactly one definition + two call sites of parseMaybePercentToken (oklch/oklab L).
+    expect(source.match(/parseMaybePercentToken\(/g)).toHaveLength(3);
+    // Helpers stay module-private: not re-exported from the public entry point.
+    const indexSource = readRepoFile('src/index.ts');
+    expect(indexSource).not.toContain('parseAlphaToken');
+    expect(indexSource).not.toContain('parseMaybePercentToken');
   });
 });
