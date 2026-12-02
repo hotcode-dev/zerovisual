@@ -79,6 +79,23 @@ export function oklchToRgb(L: number, C: number, H: number): [number, number, nu
 }
 
 /**
+ * Parses an optional alpha token (e.g. from rgba/hsla/oklch/oklab).
+ * `undefined` → 1; `50%` → 0.5; `0.4` → 0.4.
+ */
+function parseAlphaToken(token?: string): number {
+  if (token === undefined) return 1;
+  return token.endsWith('%') ? parseFloat(token) / 100 : parseFloat(token);
+}
+
+/**
+ * Parses a lightness/value token that may be suffixed with `%` (e.g. oklch/oklab L).
+ */
+function parseMaybePercentToken(token: string): number {
+  const v = parseFloat(token);
+  return token.endsWith('%') ? v / 100 : v;
+}
+
+/**
  * Parses CSS color strings (#hex, rgb/rgba, hsl/hsla, oklch, oklab, named) to RGBA.
  */
 export function parseColor(colorStr: string): RgbColor {
@@ -119,10 +136,7 @@ export function parseColor(colorStr: string): RgbColor {
     const r = parseInt(rgbMatch[1]!, 10);
     const g = parseInt(rgbMatch[2]!, 10);
     const b = parseInt(rgbMatch[3]!, 10);
-    let a = 1;
-    if (rgbMatch[4] !== undefined) {
-      a = rgbMatch[4].endsWith('%') ? parseFloat(rgbMatch[4]) / 100 : parseFloat(rgbMatch[4]);
-    }
+    const a = parseAlphaToken(rgbMatch[4]);
     return { r, g, b, a };
   }
 
@@ -134,10 +148,7 @@ export function parseColor(colorStr: string): RgbColor {
     const h = parseFloat(hslMatch[1]!);
     const s = parseFloat(hslMatch[2]!) / 100;
     const l = parseFloat(hslMatch[3]!) / 100;
-    let a = 1;
-    if (hslMatch[4] !== undefined) {
-      a = hslMatch[4].endsWith('%') ? parseFloat(hslMatch[4]) / 100 : parseFloat(hslMatch[4]);
-    }
+    const a = parseAlphaToken(hslMatch[4]);
     const [r, g, b] = hslToRgb(h, s, l);
     return { r, g, b, a };
   }
@@ -147,14 +158,10 @@ export function parseColor(colorStr: string): RgbColor {
     /^oklch\s*\(\s*([\d.]+%?)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:deg)?(?:[\s,/]+([\d.]+%?))?\s*\)$/
   );
   if (oklchMatch) {
-    let L = parseFloat(oklchMatch[1]!);
-    if (oklchMatch[1]!.endsWith('%')) L /= 100;
+    const L = parseMaybePercentToken(oklchMatch[1]!);
     const C = parseFloat(oklchMatch[2]!);
     const H = parseFloat(oklchMatch[3]!);
-    let a = 1;
-    if (oklchMatch[4] !== undefined) {
-      a = oklchMatch[4].endsWith('%') ? parseFloat(oklchMatch[4]) / 100 : parseFloat(oklchMatch[4]);
-    }
+    const a = parseAlphaToken(oklchMatch[4]);
     const [r, g, b] = oklchToRgb(L, C, H);
     return { r, g, b, a };
   }
@@ -162,14 +169,10 @@ export function parseColor(colorStr: string): RgbColor {
   // oklab(...) format: oklab(L a b [/ alpha])
   const oklabMatch = str.match(/^oklab\s*\(\s*([\d.]+%?)[\s,]+([-\d.]+)[\s,]+([-\d.]+)(?:[\s,/]+([\d.]+%?))?\s*\)$/);
   if (oklabMatch) {
-    let L = parseFloat(oklabMatch[1]!);
-    if (oklabMatch[1]!.endsWith('%')) L /= 100;
+    const L = parseMaybePercentToken(oklabMatch[1]!);
     const aVal = parseFloat(oklabMatch[2]!);
     const bVal = parseFloat(oklabMatch[3]!);
-    let a = 1;
-    if (oklabMatch[4] !== undefined) {
-      a = oklabMatch[4].endsWith('%') ? parseFloat(oklabMatch[4]) / 100 : parseFloat(oklabMatch[4]);
-    }
+    const a = parseAlphaToken(oklabMatch[4]);
     const [r, g, b] = oklabToRgb(L, aVal, bVal);
     return { r, g, b, a };
   }
