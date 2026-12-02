@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
+import { readRepoFile } from '../helpers/read-repo-file.js';
 import { deactivateGroup, setGroupActive, type ToggleGroup } from '../../web/src/lib/toggle-group.js';
 
 // Regression guard + unit coverage for zf-hdz-fbc7bca4 (Ponytail Rung 2):
@@ -186,11 +185,8 @@ describe('deactivateGroup', () => {
 });
 
 describe('web: inline toggle-group loops removed from components', () => {
-  const root = fileURLToPath(new URL('../..', import.meta.url));
-  const readText = (rel: string): string => readFileSync(`${root}/${rel}`, 'utf8');
-
   it('BenchmarkExplorer.astro imports the shared helper and keeps all 3 call sites', () => {
-    const astro = readText('web/src/components/BenchmarkExplorer.astro');
+    const astro = readRepoFile('web/src/components/BenchmarkExplorer.astro');
     expect(astro).toContain("import { setGroupActive } from '../lib/toggle-group.ts';");
     // No inline deactivation loop and no local helper definition remain.
     expect(astro).not.toContain("classList.remove('active')");
@@ -206,7 +202,7 @@ describe('web: inline toggle-group loops removed from components', () => {
   });
 
   it('TokenCalculator.astro uses the shared helpers at both sites', () => {
-    const astro = readText('web/src/components/TokenCalculator.astro');
+    const astro = readRepoFile('web/src/components/TokenCalculator.astro');
     expect(astro).toContain("import { deactivateGroup, setGroupActive } from '../lib/toggle-group.ts';");
     expect(astro).not.toContain("classList.remove('active')");
     // Reset-only variant for the img.onload path; full toggle for clicks.
@@ -215,7 +211,7 @@ describe('web: inline toggle-group loops removed from components', () => {
   });
 
   it('ImageCompare.astro uses the shared helper and keeps its panel + keyboard logic', () => {
-    const astro = readText('web/src/components/ImageCompare.astro');
+    const astro = readRepoFile('web/src/components/ImageCompare.astro');
     expect(astro).toContain("import { setGroupActive } from '../lib/toggle-group.ts';");
     expect(astro).toContain("setGroupActive(tabs, tab, 'aria-selected');");
     // No inline tab deactivation/activation setAttribute calls remain;
@@ -234,7 +230,7 @@ describe('web: inline toggle-group loops removed from components', () => {
   });
 
   it('the shared module is the single canonical implementation', () => {
-    const lib = readText('web/src/lib/toggle-group.ts');
+    const lib = readRepoFile('web/src/lib/toggle-group.ts');
     expect(lib).toContain('export function setGroupActive(');
     expect(lib).toContain('export function deactivateGroup(');
     expect(lib).toContain("el.classList.remove('active');");
