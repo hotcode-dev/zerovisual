@@ -7,6 +7,7 @@
     "height": 844
   },
   "device": "iPhone 13",
+  "url": "https://www.wikipedia.org/",
   "diffPixels": 3046,
   "groundTruth": {
     "defect": "The mobile language list toggle button (#js-lang-list-button) is displaced vertically by -36px, shrunk by 35%, and dimmed to 15% opacity.",

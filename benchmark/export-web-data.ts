@@ -68,6 +68,7 @@ interface CaseSessionExport {
   name: string;
   category: string;
   device: string;
+  url?: string;
   viewport: { width: number; height: number };
   baselinePath: string;
   actualPath: string;
@@ -203,6 +204,7 @@ export async function exportWebData() {
       name: meta.name,
       category: meta.category,
       device,
+      url: meta.url,
       viewport: meta.viewport,
       baselinePath: `/benchmark-data/${meta.id}/baseline.png`,
       actualPath: `/benchmark-data/${meta.id}/actual.png`,
