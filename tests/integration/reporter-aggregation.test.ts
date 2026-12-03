@@ -4,6 +4,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import sharp from 'sharp';
 import type { TestCase, TestResult, FullResult } from '@playwright/test/reporter';
 import { makePng } from '../helpers/make-png.js';
+import { removeIfExists } from '../helpers/tmp-dir.js';
 import { ZeroVisualReporter } from '../../src/reporter/playwright-reporter.js';
 import { TriagePayloadSchema } from '../../src/core/schema.js';
 
@@ -11,15 +12,11 @@ describe('ZeroVisual Playwright Reporter Aggregation', () => {
   const testOutputDir = path.resolve(process.cwd(), './test-results-reporter-test');
 
   beforeEach(() => {
-    if (fs.existsSync(testOutputDir)) {
-      fs.rmSync(testOutputDir, { recursive: true, force: true });
-    }
+    removeIfExists(testOutputDir);
   });
 
   afterEach(() => {
-    if (fs.existsSync(testOutputDir)) {
-      fs.rmSync(testOutputDir, { recursive: true, force: true });
-    }
+    removeIfExists(testOutputDir);
   });
 
   async function createSyntheticDiffPng(): Promise<Buffer> {

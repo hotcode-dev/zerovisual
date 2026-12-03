@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import sharp from 'sharp';
 import { makePng } from '../helpers/make-png.js';
+import { removeIfExists } from '../helpers/tmp-dir.js';
 import { estimateVisionTokens, optimizeImageStandalone } from '../../src/core/image-optimizer.js';
 import { runOptimizeCommand } from '../../src/cli/commands/optimize.js';
 
@@ -14,9 +15,7 @@ describe('Image Optimization & Token Estimation', () => {
   });
 
   afterEach(() => {
-    if (fs.existsSync(testDir)) {
-      fs.rmSync(testDir, { recursive: true, force: true });
-    }
+    removeIfExists(testDir);
   });
 
   describe('estimateVisionTokens', () => {

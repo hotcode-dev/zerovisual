@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import sharp from 'sharp';
 import { makePng } from '../helpers/make-png.js';
+import { removeIfExists } from '../helpers/tmp-dir.js';
 import { runRegressionCommand } from '../../src/cli/commands/regression.js';
 import { runDesignQaCommand } from '../../src/cli/commands/design-qa.js';
 import { runEstimateCommand } from '../../src/cli/commands/estimate.js';
@@ -12,15 +13,11 @@ describe('ZeroVisual CLI Commands Integration', () => {
   const cliOutputDir = path.resolve(process.cwd(), './test-results-cli-test');
 
   beforeEach(() => {
-    if (fs.existsSync(cliOutputDir)) {
-      fs.rmSync(cliOutputDir, { recursive: true, force: true });
-    }
+    removeIfExists(cliOutputDir);
   });
 
   afterEach(() => {
-    if (fs.existsSync(cliOutputDir)) {
-      fs.rmSync(cliOutputDir, { recursive: true, force: true });
-    }
+    removeIfExists(cliOutputDir);
   });
 
   describe('runRegressionCommand', () => {
