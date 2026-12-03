@@ -138,6 +138,18 @@ type VlmResult = {
   latencyMs: number;
 };
 
+// Single source of truth for the 5-field token-metrics mapping shared by the
+// trace-session writer and buildRunResult.
+function tokenMetricsFrom(res: VlmResult) {
+  return {
+    imageTokens: res.usage.image_tokens,
+    completionTokens: res.usage.completion_tokens,
+    reasoningTokens: res.usage.reasoning_tokens,
+    totalTokens: res.usage.total_tokens,
+    latencyMs: res.latencyMs
+  };
+}
+
 async function callVlm(
   baseUrl: string,
   model: string,
@@ -300,11 +312,7 @@ Identify:
         },
         metrics: {
           promptTokens: res.usage.prompt_tokens,
-          imageTokens: res.usage.image_tokens,
-          completionTokens: res.usage.completion_tokens,
-          reasoningTokens: res.usage.reasoning_tokens,
-          totalTokens: res.usage.total_tokens,
-          latencyMs: res.latencyMs,
+          ...tokenMetricsFrom(res),
           accuracyScore
         },
         groundTruth: metadata.groundTruth
@@ -331,11 +339,7 @@ Identify:
       imageResolution,
       imagePayloadBytes,
       imageFormat,
-      imageTokens: res.usage.image_tokens,
-      completionTokens: res.usage.completion_tokens,
-      reasoningTokens: res.usage.reasoning_tokens,
-      totalTokens: res.usage.total_tokens,
-      latencyMs: res.latencyMs,
+      ...tokenMetricsFrom(res),
       accuracyScore: evalRes.score,
       defectFound: evalRes.found,
       modelAnswer,
