@@ -63,6 +63,23 @@ function buildSessionMetrics(
   };
 }
 
+// Finds the latest session trace for a case in a given mode by scanning the
+// session file list for the `session-<caseId>-<mode>-` prefix (the trailing
+// hyphen keeps `with-` from matching `without-` files). Returns the parsed
+// trace, or null when no matching file exists or the latest one is unreadable.
+function readLatestSession(sessionFiles: string[], caseId: string, sessionsDir: string, mode: 'without' | 'with'): any {
+  const files = sessionFiles
+    .filter(f => f.startsWith(`session-${caseId}-${mode}-`))
+    .sort()
+    .reverse();
+  if (files.length === 0) return null;
+  try {
+    return JSON.parse(fs.readFileSync(path.join(sessionsDir, files[0]), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
 interface CaseSessionExport {
   id: string;
   name: string;
@@ -139,29 +156,8 @@ export async function exportWebData() {
     fs.writeFileSync(path.join(targetCaseDir, 'crop.webp'), optResult.buffer);
 
     // Find latest session files for this case
-    const caseWithoutSessions = sessionFiles
-      .filter(f => f.startsWith(`session-${caseId}-without-`))
-      .sort()
-      .reverse();
-    const caseWithSessions = sessionFiles
-      .filter(f => f.startsWith(`session-${caseId}-with-`))
-      .sort()
-      .reverse();
-
-    let sessionWithout: any = null;
-    let sessionWith: any = null;
-
-    if (caseWithoutSessions.length > 0) {
-      try {
-        sessionWithout = JSON.parse(fs.readFileSync(path.join(sessionsDir, caseWithoutSessions[0]), 'utf8'));
-      } catch {}
-    }
-
-    if (caseWithSessions.length > 0) {
-      try {
-        sessionWith = JSON.parse(fs.readFileSync(path.join(sessionsDir, caseWithSessions[0]), 'utf8'));
-      } catch {}
-    }
+    const sessionWithout = readLatestSession(sessionFiles, caseId, sessionsDir, 'without');
+    const sessionWith = readLatestSession(sessionFiles, caseId, sessionsDir, 'with');
 
     const rawTokensCalc = calculateVisionTokens(rawWidth, rawHeight);
     const optTokensCalc = calculateVisionTokens(optResult.width, optResult.height);
