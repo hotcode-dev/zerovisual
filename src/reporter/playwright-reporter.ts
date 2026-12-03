@@ -57,13 +57,17 @@ export class ZeroVisualReporter implements Reporter {
     // Detect diff bounding box and crop
     const diffDetection = await detectDiffBoundingBox(diffBuffer, this.config.padding);
 
-    // Optimize diff image to model-aware tile grid WebP
-    const optimizedDiff = await optimizeImageForProvider(diffBuffer, {
+    // Single source of truth for provider options (Rung 6: one local binding;
+    // Rung 2: reused for both the diff and the companion-image optimizations).
+    const providerOptions = {
       provider: this.config.targetProvider,
       lowTokenMode: this.config.lowTokenMode,
       customDimensions: this.config.customDimensions,
       cropBox: diffDetection.boundingBox
-    });
+    };
+
+    // Optimize diff image to model-aware tile grid WebP
+    const optimizedDiff = await optimizeImageForProvider(diffBuffer, providerOptions);
 
     // Determine project / viewport details
     const project = test.parent?.project()?.name ?? 'Default Viewport';
@@ -92,13 +96,7 @@ export class ZeroVisualReporter implements Reporter {
         return attachment.body ?? (attachment.path ? fs.readFileSync(attachment.path) : null);
       },
       `${testId}-${safeProject}`,
-      {
-        artifactsDir,
-        provider: this.config.targetProvider,
-        lowTokenMode: this.config.lowTokenMode,
-        customDimensions: this.config.customDimensions,
-        cropBox: diffDetection.boundingBox
-      }
+      { artifactsDir, ...providerOptions }
     );
 
     // Check for optional authentic DOM context captured by ZeroVisual fixture
