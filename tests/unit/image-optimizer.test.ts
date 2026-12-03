@@ -8,7 +8,8 @@ import {
   getProviderDimensions,
   detectDiffBoundingBox,
   optimizeImageForProvider,
-  optimizeAndWriteCompanionImage
+  optimizeAndWriteCompanionImage,
+  collectCompanionImages
 } from '../../src/core/image-optimizer.js';
 
 describe('Model-Aware Image Optimizer', () => {
@@ -211,6 +212,110 @@ describe('Model-Aware Image Optimizer', () => {
       const meta = await sharp(path.join(artifactsDir, 'test3-myproject-actual.webp')).metadata();
       expect(meta.width).toBe(200);
       expect(meta.height).toBe(150);
+    });
+  });
+
+  describe('collectCompanionImages', () => {
+    let artifactsDir: string;
+
+    beforeEach(() => {
+      artifactsDir = makeTmpDir('zv-collect-');
+    });
+
+    afterEach(cleanupTmpDirs);
+
+    it('should collect both actual and expected when both buffers resolve', async () => {
+      const actualBuf = await makePng(800, 600, { r: 200, g: 10, b: 10 });
+      const expectedBuf = await makePng(800, 600, { r: 10, g: 200, b: 10 });
+
+      const result = await collectCompanionImages(
+        suffix => (suffix === 'actual' ? actualBuf : expectedBuf),
+        'test1-myproject',
+        { artifactsDir, provider: 'openai' }
+      );
+
+      expect(Object.keys(result).sort()).toEqual(['actual', 'expected']);
+
+      const actualPath = path.join(artifactsDir, 'test1-myproject-actual.webp');
+      const expectedPath = path.join(artifactsDir, 'test1-myproject-expected.webp');
+      expect(result.actual?.path).toBe(actualPath);
+      expect(result.expected?.path).toBe(expectedPath);
+      expect(fs.existsSync(actualPath)).toBe(true);
+      expect(fs.existsSync(expectedPath)).toBe(true);
+
+      // dataUri must round-trip to the bytes written on disk
+      expect(result.actual?.base64).toBe(`data:image/webp;base64,${fs.readFileSync(actualPath).toString('base64')}`);
+      expect(result.expected?.base64).toBe(
+        `data:image/webp;base64,${fs.readFileSync(expectedPath).toString('base64')}`
+      );
+    });
+
+    it('should emit distinct base64 payloads for distinct source images', async () => {
+      const actualBuf = await makePng(400, 400, { r: 255, g: 0, b: 0 });
+      const expectedBuf = await makePng(400, 400, { r: 0, g: 255, b: 0 });
+
+      const result = await collectCompanionImages(
+        suffix => (suffix === 'actual' ? actualBuf : expectedBuf),
+        'test2-myproject',
+        { artifactsDir, provider: 'openai' }
+      );
+
+      expect(result.actual?.base64).toBeDefined();
+      expect(result.expected?.base64).toBeDefined();
+      expect(result.actual?.base64).not.toBe(result.expected?.base64);
+    });
+
+    it('should skip a suffix whose reader returns null and omit its key', async () => {
+      const actualBuf = await makePng(300, 300, { r: 5, g: 5, b: 5 });
+
+      const result = await collectCompanionImages(
+        suffix => (suffix === 'actual' ? actualBuf : null),
+        'test3-myproject',
+        { artifactsDir, provider: 'openai' }
+      );
+
+      expect(result.actual?.path).toBe(path.join(artifactsDir, 'test3-myproject-actual.webp'));
+      expect(fs.existsSync(path.join(artifactsDir, 'test3-myproject-actual.webp'))).toBe(true);
+      // expected must be absent (no key), not undefined-valued
+      expect(result.expected).toBeUndefined();
+      expect(fs.existsSync(path.join(artifactsDir, 'test3-myproject-expected.webp'))).toBe(false);
+    });
+
+    it('should skip a suffix whose reader returns undefined as well', async () => {
+      const result = await collectCompanionImages(() => undefined, 'test4-myproject', {
+        artifactsDir,
+        provider: 'openai'
+      });
+
+      expect(result).toEqual({});
+    });
+
+    it('should return an empty collection when no suffix resolves', async () => {
+      const result = await collectCompanionImages(() => null, 'test5-myproject', {
+        artifactsDir,
+        provider: 'openai'
+      });
+
+      expect(result).toEqual({});
+      // No artifacts written
+      expect(fs.readdirSync(artifactsDir)).toEqual([]);
+    });
+
+    it('should pass cropBox and provider through to the underlying optimizer', async () => {
+      const actualBuf = await makePng(800, 600, { r: 100, g: 100, b: 100 });
+      const expectedBuf = await makePng(800, 600, { r: 100, g: 100, b: 100 });
+
+      const result = await collectCompanionImages(
+        suffix => (suffix === 'actual' ? actualBuf : expectedBuf),
+        'test6-myproject',
+        { artifactsDir, provider: 'openai', cropBox: { x: 10, y: 20, width: 200, height: 150 } }
+      );
+
+      // cropBox is honored: the written actual artifact should be the crop size
+      const meta = await sharp(result.actual!.path).metadata();
+      expect(meta.width).toBe(200);
+      expect(meta.height).toBe(150);
+      expect(result.expected?.path).toBe(path.join(artifactsDir, 'test6-myproject-expected.webp'));
     });
   });
 });
