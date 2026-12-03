@@ -15,7 +15,7 @@ import {
 import {
   detectDiffBoundingBox,
   optimizeImageForProvider,
-  optimizeAndWriteCompanionImage,
+  collectCompanionImages,
   getProviderDimensions
 } from '../../core/image-optimizer.js';
 
@@ -144,20 +144,14 @@ export async function runRegressionCommand(options: RegressionOptions = {}): Pro
       .replace(/-diff\.png$/, '')
       .replace(/diff\.png$/, '');
 
-    const companionImages: Partial<Record<'actual' | 'expected', { base64: string; path: string }>> = {};
-    for (const suffix of ['actual', 'expected'] as const) {
-      const companionPath = path.join(dir, `${baseName}-${suffix}.png`);
-      if (!fs.existsSync(companionPath)) continue;
-      const companion = await optimizeAndWriteCompanionImage(fs.readFileSync(companionPath), {
-        artifactsDir,
-        baseName: `${testId}-${safeProject}`,
-        suffix,
-        provider,
-        lowTokenMode,
-        cropBox: diffDetection.boundingBox
-      });
-      companionImages[suffix] = { base64: companion.dataUri, path: companion.imagePath };
-    }
+    const companionImages = await collectCompanionImages(
+      suffix => {
+        const companionPath = path.join(dir, `${baseName}-${suffix}.png`);
+        return fs.existsSync(companionPath) ? fs.readFileSync(companionPath) : null;
+      },
+      `${testId}-${safeProject}`,
+      { artifactsDir, provider, lowTokenMode, cropBox: diffDetection.boundingBox }
+    );
     const actualBase64 = companionImages.actual?.base64;
     const actualImagePath = companionImages.actual?.path;
     const expectedBase64 = companionImages.expected?.base64;

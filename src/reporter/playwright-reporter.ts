@@ -12,7 +12,7 @@ import {
 import {
   detectDiffBoundingBox,
   optimizeImageForProvider,
-  optimizeAndWriteCompanionImage,
+  collectCompanionImages,
   getProviderDimensions
 } from '../core/image-optimizer.js';
 import { slugify } from '../core/slug.js';
@@ -87,25 +87,23 @@ export class ZeroVisualReporter implements Reporter {
     fs.writeFileSync(diffImagePath, optimizedDiff.buffer);
 
     // Check for optional actual and expected companion images
-    const companionImages: Partial<Record<'actual' | 'expected', { base64: string; path: string }>> = {};
-    for (const suffix of ['actual', 'expected'] as const) {
-      const attachment = result.attachments.find(
-        att => att.name.endsWith(`-${suffix}.png`) || att.name.endsWith(`${suffix}.png`)
-      );
-      if (!attachment) continue;
-      const buf = attachment.body ?? (attachment.path ? fs.readFileSync(attachment.path) : null);
-      if (!buf) continue;
-      const companion = await optimizeAndWriteCompanionImage(buf, {
+    const companionImages = await collectCompanionImages(
+      suffix => {
+        const attachment = result.attachments.find(
+          att => att.name.endsWith(`-${suffix}.png`) || att.name.endsWith(`${suffix}.png`)
+        );
+        if (!attachment) return null;
+        return attachment.body ?? (attachment.path ? fs.readFileSync(attachment.path) : null);
+      },
+      `${testId}-${safeProject}`,
+      {
         artifactsDir,
-        baseName: `${testId}-${safeProject}`,
-        suffix,
         provider: this.config.targetProvider,
         lowTokenMode: this.config.lowTokenMode,
         customDimensions: this.config.customDimensions,
         cropBox: diffDetection.boundingBox
-      });
-      companionImages[suffix] = { base64: companion.dataUri, path: companion.imagePath };
-    }
+      }
+    );
 
     // Check for optional authentic DOM context captured by ZeroVisual fixture
     let realAriaSnapshot: string | undefined;

@@ -201,12 +201,16 @@ export async function optimizeImageForProvider(
   };
 }
 
+export type CompanionSuffix = 'actual' | 'expected';
+
 export interface CompanionImageOptions extends OptimizeImageOptions {
   artifactsDir: string;
   /** The `${testId}-${safeProject}` prefix used to name the artifact. */
   baseName: string;
-  suffix: 'actual' | 'expected';
+  suffix: CompanionSuffix;
 }
+
+export type CompanionImageCollection = Partial<Record<CompanionSuffix, { base64: string; path: string }>>;
 
 /**
  * Shared companion-image (actual/expected) pipeline: optimizes the source
@@ -221,6 +225,26 @@ export async function optimizeAndWriteCompanionImage(
   const imagePath = path.join(opts.artifactsDir, `${opts.baseName}-${opts.suffix}.webp`);
   fs.writeFileSync(imagePath, optimized.buffer);
   return { dataUri: optimized.dataUri, imagePath };
+}
+
+/**
+ * Shared companion-image collection loop: resolves each actual/expected source
+ * buffer via `readBuffer` (returning `null` to skip a suffix) and runs it
+ * through `optimizeAndWriteCompanionImage` under `artifactsDir`.
+ */
+export async function collectCompanionImages(
+  readBuffer: (suffix: CompanionSuffix) => Buffer | null | undefined,
+  baseName: string,
+  opts: Omit<CompanionImageOptions, 'baseName' | 'suffix'>
+): Promise<CompanionImageCollection> {
+  const out: CompanionImageCollection = {};
+  for (const suffix of ['actual', 'expected'] as const) {
+    const buf = readBuffer(suffix);
+    if (!buf) continue;
+    const companion = await optimizeAndWriteCompanionImage(buf, { ...opts, baseName, suffix });
+    out[suffix] = { base64: companion.dataUri, path: companion.imagePath };
+  }
+  return out;
 }
 
 export interface ImageOptimizationStats {
