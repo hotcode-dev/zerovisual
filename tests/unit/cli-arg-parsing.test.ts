@@ -98,59 +98,26 @@ describe('CLI numeric arg parsing (--padding / --quality)', () => {
   });
 
   describe('--quality (optimize)', () => {
-    it('passes an explicit 0 through to optimizeImageStandalone instead of the 80 default', async () => {
-      const inputDir = await createImageFixture(baseDir, 'quality-zero');
-      // Sharp's WebP encoder only accepts quality 1-100, so stub the pipeline:
-      // this test asserts the CLI parsing contract (0 is no longer coerced to
-      // 80), not sharp's behavior.
-      const realImpl = optimizeStandalone.getMockImplementation() as typeof optimizeStandalone | undefined;
-      optimizeStandalone.mockImplementation(async () => ({
-        result: {
-          dataUri: 'data:image/webp;base64,x',
-          buffer: Buffer.from([1, 2, 3]),
-          width: 10,
-          height: 10,
-          format: 'webp',
-          provider: 'anthropic',
-          tileDimensions: { maxWidth: 504, maxHeight: 504 }
-        },
-        stats: {
-          originalWidth: 640,
-          originalHeight: 400,
-          originalBytes: 1000,
-          originalTokens: 345,
-          optimizedWidth: 10,
-          optimizedHeight: 10,
-          optimizedBytes: 3,
-          optimizedTokens: 1,
-          tokenSavingsPercent: 99,
-          byteSavingsPercent: 99
-        }
-      }));
-      try {
-        await optimizeCommand.run!({
-          args: {
-            input: inputDir,
-            output: undefined,
-            provider: 'anthropic',
-            lowTokenMode: false,
-            quality: '0',
-            json: false
-          }
-        } as never);
-      } finally {
-        optimizeStandalone.mockImplementation(
-          realImpl ??
-            (async () => {
-              throw new Error('unexpected real call');
-            })
-        );
+    it.each(['0', '150', '-5', 'abc'])(
+      'rejects out-of-range or non-numeric --quality %j with a clean [ZeroVisual] error',
+      async quality => {
+        const inputDir = await createImageFixture(baseDir, `quality-${quality}`);
+        await expect(
+          optimizeCommand.run!({
+            args: {
+              input: inputDir,
+              output: undefined,
+              provider: 'anthropic',
+              lowTokenMode: false,
+              quality,
+              json: false
+            }
+          } as never)
+        ).rejects.toThrow('[ZeroVisual] --quality must be an integer between 1 and 100');
+        // The guard must reject before touching the image pipeline.
+        expect(optimizeStandalone).not.toHaveBeenCalled();
       }
-
-      expect(optimizeStandalone).toHaveBeenCalledTimes(1);
-      const options = optimizeStandalone.mock.calls[0]![1]!;
-      expect(options.quality).toBe(0);
-    });
+    );
 
     it('keeps a legitimate non-default value (50) as 50', async () => {
       const inputDir = await createImageFixture(baseDir, 'quality-fifty');
@@ -169,21 +136,21 @@ describe('CLI numeric arg parsing (--padding / --quality)', () => {
       expect(options.quality).toBe(50);
     });
 
-    it('falls back to 80 when the flag is unparsable garbage', async () => {
+    it('rejects unparsable garbage with a clean [ZeroVisual] error', async () => {
       const inputDir = await createImageFixture(baseDir, 'quality-garbage');
-      await optimizeCommand.run!({
-        args: {
-          input: inputDir,
-          output: undefined,
-          provider: 'anthropic',
-          lowTokenMode: false,
-          quality: 'abc',
-          json: false
-        }
-      } as never);
-
-      const options = optimizeStandalone.mock.calls[0]![1]!;
-      expect(options.quality).toBe(80);
+      await expect(
+        optimizeCommand.run!({
+          args: {
+            input: inputDir,
+            output: undefined,
+            provider: 'anthropic',
+            lowTokenMode: false,
+            quality: 'abc',
+            json: false
+          }
+        } as never)
+      ).rejects.toThrow('[ZeroVisual] --quality must be an integer between 1 and 100');
+      expect(optimizeStandalone).not.toHaveBeenCalled();
     });
   });
 });
