@@ -453,6 +453,9 @@ export interface LintElementInput {
 export function checkSurfaceAndColorSlop(input: LintElementInput): HeuristicViolation[] {
   const violations: HeuristicViolation[] = [];
   const { selector, computedStyles, boundingBox, canvasBackground, designMd, viewportName, accessibility } = input;
+
+  const add = (rule: HeuristicRule, recommendation: string, actual: string) =>
+    violations.push(createViolation(rule, selector, recommendation, actual, boundingBox, viewportName));
   const bgImage = computedStyles.backgroundImage ?? '';
   const bgClip = (computedStyles.backgroundClip || computedStyles.webkitBackgroundClip || '').toLowerCase();
   const textFillColor = computedStyles.webkitTextFillColor ?? '';
@@ -470,15 +473,10 @@ export function checkSurfaceAndColorSlop(input: LintElementInput): HeuristicViol
     (textFillColor !== '' && (parseColor(textFillColor).a ?? 1) < 0.15);
 
   if (hasGradient && (bgClip === 'text' || hasTransparentText)) {
-    violations.push(
-      createViolation(
-        'GRADIENT_TEXT',
-        selector,
-        'solid text color (emphasis from weight or scale, not gradient text)',
-        `background-clip: text with ${bgImage.slice(0, 60)}`,
-        boundingBox,
-        viewportName
-      )
+    add(
+      'GRADIENT_TEXT',
+      'solid text color (emphasis from weight or scale, not gradient text)',
+      `background-clip: text with ${bgImage.slice(0, 60)}`
     );
   }
 
@@ -490,15 +488,10 @@ export function checkSurfaceAndColorSlop(input: LintElementInput): HeuristicViol
       return h >= 250 && h <= 315 && s >= 0.35 && l >= 0.15 && l <= 0.85;
     });
     if (hasVioletStop) {
-      violations.push(
-        createViolation(
-          'AI_SLOP_COLOR',
-          selector,
-          'intentional brand palette (avoid generic AI purple/violet/indigo gradients)',
-          `AI violet/purple gradient detected: ${bgImage.slice(0, 72)}`,
-          boundingBox,
-          viewportName
-        )
+      add(
+        'AI_SLOP_COLOR',
+        'intentional brand palette (avoid generic AI purple/violet/indigo gradients)',
+        `AI violet/purple gradient detected: ${bgImage.slice(0, 72)}`
       );
     }
   }
@@ -521,15 +514,10 @@ export function checkSurfaceAndColorSlop(input: LintElementInput): HeuristicViol
       const alpha = sc.a ?? 1;
       // Chromatic zero-offset halo or colored glow on dark canvas
       if (alpha >= 0.15 && s >= 0.32 && blur >= 8 && ((offsetX <= 2 && offsetY <= 2) || canvasLum < 0.08)) {
-        violations.push(
-          createViolation(
-            'DARK_GLOW',
-            selector,
-            'neutral elevation shadow with vertical offset (avoid chromatic glow halos)',
-            `box-shadow: ${boxShadow.slice(0, 72)}`,
-            boundingBox,
-            viewportName
-          )
+        add(
+          'DARK_GLOW',
+          'neutral elevation shadow with vertical offset (avoid chromatic glow halos)',
+          `box-shadow: ${boxShadow.slice(0, 72)}`
         );
         break;
       }
@@ -537,15 +525,10 @@ export function checkSurfaceAndColorSlop(input: LintElementInput): HeuristicViol
 
     // Hard offset shadow (>= 4px offset with 0px blur) when not neobrutalist in DESIGN.md
     if (!designMd?.allowsHardOffsetShadow && (offsetX >= 4 || offsetY >= 4) && blur === 0 && pxTokens.length >= 2) {
-      violations.push(
-        createViolation(
-          'DARK_GLOW',
-          selector,
-          'soft blurred elevation shadow (unless DESIGN.md specifies neobrutalist hard-offset shadows)',
-          `hard offset box-shadow: ${boxShadow.slice(0, 64)}`,
-          boundingBox,
-          viewportName
-        )
+      add(
+        'DARK_GLOW',
+        'soft blurred elevation shadow (unless DESIGN.md specifies neobrutalist hard-offset shadows)',
+        `hard offset box-shadow: ${boxShadow.slice(0, 64)}`
       );
     }
   }
@@ -553,15 +536,10 @@ export function checkSurfaceAndColorSlop(input: LintElementInput): HeuristicViol
   if (textShadow && textShadow !== 'none') {
     const tsColors = extractColorsFromCssValue(textShadow);
     if (tsColors.some(c => rgbToHsl(c.r, c.g, c.b)[1] >= 0.35 && (c.a ?? 1) >= 0.2)) {
-      violations.push(
-        createViolation(
-          'DARK_GLOW',
-          selector,
-          'clean typography without chromatic neon text-shadow glow',
-          `text-shadow: ${textShadow.slice(0, 64)}`,
-          boundingBox,
-          viewportName
-        )
+      add(
+        'DARK_GLOW',
+        'clean typography without chromatic neon text-shadow glow',
+        `text-shadow: ${textShadow.slice(0, 64)}`
       );
     }
   }
@@ -571,15 +549,10 @@ export function checkSurfaceAndColorSlop(input: LintElementInput): HeuristicViol
     const hasChromaticHalo = radColors.some(c => rgbToHsl(c.r, c.g, c.b)[1] >= 0.35 && (c.a ?? 1) > 0.08);
     const hasTransparentFade = bgImage.includes('transparent') || radColors.some(c => (c.a ?? 1) < 0.05);
     if (hasChromaticHalo && hasTransparentFade) {
-      violations.push(
-        createViolation(
-          'DARK_GLOW',
-          selector,
-          'solid or subtle material surface (avoid decorative radial-gradient spotlight halos)',
-          `radial halo: ${bgImage.slice(0, 72)}`,
-          boundingBox,
-          viewportName
-        )
+      add(
+        'DARK_GLOW',
+        'solid or subtle material surface (avoid decorative radial-gradient spotlight halos)',
+        `radial halo: ${bgImage.slice(0, 72)}`
       );
     }
   }
@@ -596,15 +569,10 @@ export function checkSurfaceAndColorSlop(input: LintElementInput): HeuristicViol
       blW >= 3
         ? (computedStyles.borderLeftColor ?? computedStyles.borderColor ?? '')
         : (computedStyles.borderRightColor ?? computedStyles.borderColor ?? '');
-    violations.push(
-      createViolation(
-        'SIDE_TAB_BORDER',
-        selector,
-        'uniform subtle border or spacing hierarchy (avoid thick colored side-tab borders)',
-        `side border ${Math.max(blW, brW)}px (${sideColorStr || 'accent'})`,
-        boundingBox,
-        viewportName
-      )
+    add(
+      'SIDE_TAB_BORDER',
+      'uniform subtle border or spacing hierarchy (avoid thick colored side-tab borders)',
+      `side border ${Math.max(blW, brW)}px (${sideColorStr || 'accent'})`
     );
   } else if (radiusPx >= 8 && btW >= 2 && bbW >= 2 && blW >= 2 && brW >= 2) {
     const bColorStr = computedStyles.borderTopColor ?? computedStyles.borderColor ?? '';
@@ -612,15 +580,10 @@ export function checkSurfaceAndColorSlop(input: LintElementInput): HeuristicViol
       const bc = parseColor(bColorStr);
       const [, s] = rgbToHsl(bc.r, bc.g, bc.b);
       if (s >= 0.4 && (bc.a ?? 1) >= 0.4) {
-        violations.push(
-          createViolation(
-            'SIDE_TAB_BORDER',
-            selector,
-            'subtle neutral border (<= 1px) or borderless surface on rounded cards',
-            `${btW}px saturated accent border (${bColorStr}) on ${radiusPx}px rounded element`,
-            boundingBox,
-            viewportName
-          )
+        add(
+          'SIDE_TAB_BORDER',
+          'subtle neutral border (<= 1px) or borderless surface on rounded cards',
+          `${btW}px saturated accent border (${bColorStr}) on ${radiusPx}px rounded element`
         );
       }
     }
@@ -637,15 +600,10 @@ export function checkSurfaceAndColorSlop(input: LintElementInput): HeuristicViol
       const isAchromaticGrayFg = fgSat <= 0.1 && fgLight >= 0.25 && fgLight <= 0.78;
       const isSaturatedColoredBg = bgSat >= 0.3 && bgLight >= 0.15 && bgLight <= 0.88;
       if (isAchromaticGrayFg && isSaturatedColoredBg) {
-        violations.push(
-          createViolation(
-            'GRAY_ON_COLOR',
-            selector,
-            'hue-tinted foreground or pure white/near-black contrast on colored surfaces (never neutral gray)',
-            `gray text (${color}) on colored surface (${bgColor})`,
-            boundingBox,
-            viewportName
-          )
+        add(
+          'GRAY_ON_COLOR',
+          'hue-tinted foreground or pure white/near-black contrast on colored surfaces (never neutral gray)',
+          `gray text (${color}) on colored surface (${bgColor})`
         );
       }
     }
@@ -663,42 +621,30 @@ export function checkScaffoldAndStructureSlop(input: LintElementInput): Heuristi
   const violations: HeuristicViolation[] = [];
   const { selector, signals, boundingBox, viewportName, accessibility, tagName } = input;
 
+  const add = (rule: HeuristicRule, recommendation: string, actual: string) =>
+    violations.push(createViolation(rule, selector, recommendation, actual, boundingBox, viewportName));
+
   if (signals?.isCard && signals?.isInsideCard) {
-    violations.push(
-      createViolation(
-        'NESTED_CARDS',
-        selector,
-        'flat container hierarchy using spacing, typography, or hairlines instead of cards inside cards',
-        'card container (background/border/shadow/radius) nested inside an outer card container',
-        boundingBox,
-        viewportName
-      )
+    add(
+      'NESTED_CARDS',
+      'flat container hierarchy using spacing, typography, or hairlines instead of cards inside cards',
+      'card container (background/border/shadow/radius) nested inside an outer card container'
     );
   }
 
   if (signals?.hasIconTileStack) {
-    violations.push(
-      createViolation(
-        'ICON_TILE_STACK',
-        selector,
-        'distinctive section layout or inline icon pairing (avoid generic rounded icon-box stacked above heading cards)',
-        'repeated card template with small rounded icon tile stacked above heading',
-        boundingBox,
-        viewportName
-      )
+    add(
+      'ICON_TILE_STACK',
+      'distinctive section layout or inline icon pairing (avoid generic rounded icon-box stacked above heading cards)',
+      'repeated card template with small rounded icon tile stacked above heading'
     );
   }
 
   if (signals?.isEyebrowAboveHeading) {
-    violations.push(
-      createViolation(
-        'BANNED_EYEBROW',
-        selector,
-        'let the section heading carry its own weight without a kicker, eyebrow pill, or 01/02/03 index prefix',
-        `eyebrow/kicker label ("${(accessibility?.innerText ?? '').slice(0, 36)}") immediately above heading`,
-        boundingBox,
-        viewportName
-      )
+    add(
+      'BANNED_EYEBROW',
+      'let the section heading carry its own weight without a kicker, eyebrow pill, or 01/02/03 index prefix',
+      `eyebrow/kicker label ("${(accessibility?.innerText ?? '').slice(0, 36)}") immediately above heading`
     );
   }
 
@@ -712,15 +658,10 @@ export function checkScaffoldAndStructureSlop(input: LintElementInput): Heuristi
       emojiRegex.test(text));
 
   if (isStandaloneEmojiIcon) {
-    violations.push(
-      createViolation(
-        'EMOJI_ICON',
-        selector,
-        'authored SVG or consistent icon library in one stroke/weight (never raw Unicode emoji as UI icons)',
-        `raw emoji glyph ("${text || 'emoji'}") used as icon`,
-        boundingBox,
-        viewportName
-      )
+    add(
+      'EMOJI_ICON',
+      'authored SVG or consistent icon library in one stroke/weight (never raw Unicode emoji as UI icons)',
+      `raw emoji glyph ("${text || 'emoji'}") used as icon`
     );
   }
 
@@ -745,6 +686,9 @@ export function checkTypographyAndRhythmSlop(input: LintElementInput): Heuristic
     accessibility,
     signals
   } = input;
+
+  const add = (rule: HeuristicRule, recommendation: string, actual: string) =>
+    violations.push(createViolation(rule, selector, recommendation, actual, boundingBox, viewportName));
   const lowerTag = tagName.toLowerCase();
   const fontSizePx = parseFloat(computedStyles.fontSize ?? '16') || 16;
 
@@ -764,15 +708,10 @@ export function checkTypographyAndRhythmSlop(input: LintElementInput): Heuristic
       spaceAbove > 0 &&
       spaceAbove <= spaceBelow
     ) {
-      violations.push(
-        createViolation(
-          'HEADING_RHYTHM',
-          selector,
-          'space above heading > space below heading (binds heading to the content it introduces)',
-          `space above (${Math.round(spaceAbove)}px) <= space below (${Math.round(spaceBelow)}px)`,
-          boundingBox,
-          viewportName
-        )
+      add(
+        'HEADING_RHYTHM',
+        'space above heading > space below heading (binds heading to the content it introduces)',
+        `space above (${Math.round(spaceAbove)}px) <= space below (${Math.round(spaceBelow)}px)`
       );
     }
   }
@@ -784,15 +723,10 @@ export function checkTypographyAndRhythmSlop(input: LintElementInput): Heuristic
     const maxMeasurePx = Math.round(fontSizePx * 42);
     if (textLen >= 90 && boundingBox.width > maxMeasurePx) {
       const approxCh = Math.round(boundingBox.width / (fontSizePx * 0.52));
-      violations.push(
-        createViolation(
-          'LINE_LENGTH',
-          selector,
-          `65ch–75ch comfortable reading measure (<= ${maxMeasurePx}px at ${fontSizePx}px font)`,
-          `~${approxCh}ch (${Math.round(boundingBox.width)}px wide)`,
-          boundingBox,
-          viewportName
-        )
+      add(
+        'LINE_LENGTH',
+        `65ch–75ch comfortable reading measure (<= ${maxMeasurePx}px at ${fontSizePx}px font)`,
+        `~${approxCh}ch (${Math.round(boundingBox.width)}px wide)`
       );
     }
 
@@ -801,15 +735,10 @@ export function checkTypographyAndRhythmSlop(input: LintElementInput): Heuristic
       const leftInset = boundingBox.x;
       const rightInset = viewportWidth - (boundingBox.x + boundingBox.width);
       if ((leftInset >= 0 && leftInset < minEdgeInset) || (rightInset >= 0 && rightInset < minEdgeInset)) {
-        violations.push(
-          createViolation(
-            'LINE_LENGTH',
-            selector,
-            `>= ${minEdgeInset}px horizontal viewport gutter padding`,
-            `body text sits ${Math.max(0, Math.min(leftInset, rightInset))}px from viewport edge`,
-            boundingBox,
-            viewportName
-          )
+        add(
+          'LINE_LENGTH',
+          `>= ${minEdgeInset}px horizontal viewport gutter padding`,
+          `body text sits ${Math.max(0, Math.min(leftInset, rightInset))}px from viewport edge`
         );
       }
     }
@@ -835,15 +764,10 @@ export function checkTypographyAndRhythmSlop(input: LintElementInput): Heuristic
     if (padTokens.length > 0) {
       const minPad = Math.min(...padTokens);
       if (minPad > 0 && minPad < 6 && fontSizePx >= 13) {
-        violations.push(
-          createViolation(
-            'CRAMPED_PADDING',
-            selector,
-            'at least 8px–12px padding inside bordered or colored containers',
-            `padding: ${computedStyles.padding} (min ${minPad}px)`,
-            boundingBox,
-            viewportName
-          )
+        add(
+          'CRAMPED_PADDING',
+          'at least 8px–12px padding inside bordered or colored containers',
+          `padding: ${computedStyles.padding} (min ${minPad}px)`
         );
       }
     }
@@ -861,68 +785,46 @@ export function checkRenderedVisualIntegrity(input: LintElementInput): Heuristic
   const violations: HeuristicViolation[] = [];
   const { selector, tagName, signals, boundingBox, viewportName } = input;
 
+  const add = (rule: HeuristicRule, recommendation: string, actual: string) =>
+    violations.push(createViolation(rule, selector, recommendation, actual, boundingBox, viewportName));
+
   if (signals?.occludedBySelector) {
-    violations.push(
-      createViolation(
-        'TEXT_OCCLUSION',
-        selector,
-        'text and interactive elements must render unobstructed by overlapping opaque layers',
-        `occluded by overlapping element "${signals.occludedBySelector}"`,
-        boundingBox,
-        viewportName
-      )
+    add(
+      'TEXT_OCCLUSION',
+      'text and interactive elements must render unobstructed by overlapping opaque layers',
+      `occluded by overlapping element "${signals.occludedBySelector}"`
     );
   }
 
   if (signals?.hasUnintendedTextOverflow) {
-    violations.push(
-      createViolation(
-        'CLIPPED_OVERFLOW',
-        selector,
-        'content fits container or wraps cleanly without unintended clipping',
-        'content scrollWidth exceeds clientWidth inside clipping container',
-        boundingBox,
-        viewportName
-      )
+    add(
+      'CLIPPED_OVERFLOW',
+      'content fits container or wraps cleanly without unintended clipping',
+      'content scrollWidth exceeds clientWidth inside clipping container'
     );
   }
 
   if (tagName.toLowerCase() === 'img' && signals?.imageBroken) {
-    violations.push(
-      createViolation(
-        'BROKEN_IMAGE',
-        selector,
-        'loaded raster/vector image with naturalWidth > 0 and valid src',
-        'broken, unloaded, or 0px placeholder <img> element',
-        boundingBox,
-        viewportName
-      )
+    add(
+      'BROKEN_IMAGE',
+      'loaded raster/vector image with naturalWidth > 0 and valid src',
+      'broken, unloaded, or 0px placeholder <img> element'
     );
   }
 
   if (signals?.isHiddenAtRest) {
-    violations.push(
-      createViolation(
-        'HIDDEN_AT_REST',
-        selector,
-        'content visible at rest (opacity > 0, visibility: visible) after page load',
-        'content remains hidden at rest (opacity: 0 or visibility: hidden)',
-        boundingBox,
-        viewportName
-      )
+    add(
+      'HIDDEN_AT_REST',
+      'content visible at rest (opacity > 0, visibility: visible) after page load',
+      'content remains hidden at rest (opacity: 0 or visibility: hidden)'
     );
   }
 
   if (signals?.hasColumnOverflowImbalance) {
-    violations.push(
-      createViolation(
-        'COLUMN_OVERFLOW',
-        selector,
-        'balanced multi-column height in first viewport without leaving sibling column in dead space',
-        'one column stretches far past the first viewport fold while sibling column fits above the fold',
-        boundingBox,
-        viewportName
-      )
+    add(
+      'COLUMN_OVERFLOW',
+      'balanced multi-column height in first viewport without leaving sibling column in dead space',
+      'one column stretches far past the first viewport fold while sibling column fits above the fold'
     );
   }
 
@@ -947,6 +849,9 @@ export function lintElementHeuristics(input: LintElementInput): HeuristicViolati
     accessibility,
     signals
   } = input;
+
+  const add = (rule: HeuristicRule, recommendation: string, actual: string) =>
+    rawViolations.push(createViolation(rule, selector, recommendation, actual, boundingBox, viewportName));
   const computedStyles = input.computedStyles ?? {};
 
   // 1. Contrast check (if color and backgroundColor are present)
@@ -958,15 +863,10 @@ export function lintElementHeuristics(input: LintElementInput): HeuristicViolati
   if (color && bgColor) {
     const contrast = checkContrast(color, bgColor, fontSizePx, fontWeight, canvasBackground ?? '#ffffff');
     if (!contrast.valid) {
-      rawViolations.push(
-        createViolation(
-          'CONTRAST',
-          selector,
-          `>= ${contrast.threshold}:1 (${contrast.isLargeText ? 'large text' : 'normal text'})`,
-          `${contrast.ratio}:1`,
-          boundingBox,
-          viewportName
-        )
+      add(
+        'CONTRAST',
+        `>= ${contrast.threshold}:1 (${contrast.isLargeText ? 'large text' : 'normal text'})`,
+        `${contrast.ratio}:1`
       );
     }
   }
@@ -978,15 +878,10 @@ export function lintElementHeuristics(input: LintElementInput): HeuristicViolati
     if (val) {
       const res = checkSpacingGrid(val);
       if (!res.valid) {
-        rawViolations.push(
-          createViolation(
-            'SPACING_GRID',
-            selector,
-            'multiples of 4px/8px (or 0px, 1px, 2px)',
-            `${prop}: ${val} (off-grid: ${res.invalidValues.join(', ')})`,
-            boundingBox,
-            viewportName
-          )
+        add(
+          'SPACING_GRID',
+          'multiples of 4px/8px (or 0px, 1px, 2px)',
+          `${prop}: ${val} (off-grid: ${res.invalidValues.join(', ')})`
         );
       }
     }
@@ -1000,9 +895,7 @@ export function lintElementHeuristics(input: LintElementInput): HeuristicViolati
   if (isTargetInteractive && isMobileViewport && boundingBox) {
     const tapRes = checkTapTarget({ width: boundingBox.width, height: boundingBox.height }, true);
     if (!tapRes.valid) {
-      rawViolations.push(
-        createViolation('TAP_TARGET', selector, tapRes.expected, tapRes.actual, boundingBox, viewportName)
-      );
+      add('TAP_TARGET', tapRes.expected, tapRes.actual);
     }
   }
 
@@ -1014,7 +907,7 @@ export function lintElementHeuristics(input: LintElementInput): HeuristicViolati
   }
   const typoRes = checkTypographyScale(fontSizePx, lineHeightPx, tagName);
   for (const v of typoRes.violations) {
-    rawViolations.push(createViolation('TYPOGRAPHY_SCALE', selector, v.expected, v.actual, boundingBox, viewportName));
+    add('TYPOGRAPHY_SCALE', v.expected, v.actual);
   }
 
   // 5. Focus visibility check on interactive elements
@@ -1030,15 +923,10 @@ export function lintElementHeuristics(input: LintElementInput): HeuristicViolati
       boxShadow && boxShadow !== 'none' && boxShadow !== 'rgba(0, 0, 0, 0)' && boxShadow.trim() !== '';
 
     if (removesOutline && !hasBoxShadowAlternative) {
-      rawViolations.push(
-        createViolation(
-          'FOCUS_VISIBLE',
-          selector,
-          'visible focus ring indicator (outline or box-shadow)',
-          'outline removed without box-shadow ring alternative',
-          boundingBox,
-          viewportName
-        )
+      add(
+        'FOCUS_VISIBLE',
+        'visible focus ring indicator (outline or box-shadow)',
+        'outline removed without box-shadow ring alternative'
       );
     }
   }
@@ -1047,15 +935,10 @@ export function lintElementHeuristics(input: LintElementInput): HeuristicViolati
   if (isMobileViewport && viewportWidth && boundingBox) {
     const elemRight = (boundingBox.x ?? 0) + boundingBox.width;
     if (elemRight > viewportWidth + 2) {
-      rawViolations.push(
-        createViolation(
-          'LAYOUT_OVERFLOW',
-          selector,
-          `<= ${viewportWidth}px (fits mobile viewport without horizontal scroll)`,
-          `${Math.round(elemRight)}px (overflows by ${Math.round(elemRight - viewportWidth)}px)`,
-          boundingBox,
-          viewportName
-        )
+      add(
+        'LAYOUT_OVERFLOW',
+        `<= ${viewportWidth}px (fits mobile viewport without horizontal scroll)`,
+        `${Math.round(elemRight)}px (overflows by ${Math.round(elemRight - viewportWidth)}px)`
       );
     }
   }
@@ -1066,29 +949,11 @@ export function lintElementHeuristics(input: LintElementInput): HeuristicViolati
     const lowerTag = tagName.toLowerCase();
 
     if (lowerTag === 'img' && !alt && !ariaLabel && !ariaLabelledBy) {
-      rawViolations.push(
-        createViolation(
-          'ACCESSIBILITY',
-          selector,
-          'img element must have an alt attribute or aria-label',
-          'missing alt text description',
-          boundingBox,
-          viewportName
-        )
-      );
+      add('ACCESSIBILITY', 'img element must have an alt attribute or aria-label', 'missing alt text description');
     }
 
     if ((lowerTag === 'button' || accessibility.role === 'button') && !innerText && !ariaLabel && !ariaLabelledBy) {
-      rawViolations.push(
-        createViolation(
-          'ACCESSIBILITY',
-          selector,
-          'button must have discernible text content or aria-label',
-          'button has no accessible name',
-          boundingBox,
-          viewportName
-        )
-      );
+      add('ACCESSIBILITY', 'button must have discernible text content or aria-label', 'button has no accessible name');
     }
 
     const formInputTags = ['input', 'select', 'textarea'];
@@ -1100,28 +965,14 @@ export function lintElementHeuristics(input: LintElementInput): HeuristicViolati
       !ariaLabel &&
       !ariaLabelledBy
     ) {
-      rawViolations.push(
-        createViolation(
-          'ACCESSIBILITY',
-          selector,
-          'form control must have an associated <label> or aria-label',
-          'unlabeled form element',
-          boundingBox,
-          viewportName
-        )
-      );
+      add('ACCESSIBILITY', 'form control must have an associated <label> or aria-label', 'unlabeled form element');
     }
 
     if (lowerTag === 'a' && !innerText && !ariaLabel && !ariaLabelledBy) {
-      rawViolations.push(
-        createViolation(
-          'ACCESSIBILITY',
-          selector,
-          'anchor link must have discernible text or aria-label',
-          'empty link with no accessible text',
-          boundingBox,
-          viewportName
-        )
+      add(
+        'ACCESSIBILITY',
+        'anchor link must have discernible text or aria-label',
+        'empty link with no accessible text'
       );
     }
   }
