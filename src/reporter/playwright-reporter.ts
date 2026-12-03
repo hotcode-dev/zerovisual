@@ -107,9 +107,7 @@ export class ZeroVisualReporter implements Reporter {
     let realSelector: string | undefined;
     let realHeuristics: any[] | undefined;
 
-    const contextAttachment = result.attachments.find(
-      att => att.name === 'zerovisual-context.json' || att.name.includes('zerovisual-context')
-    );
+    const contextAttachment = result.attachments.find(att => att.name.includes('zerovisual-context'));
     if (contextAttachment) {
       try {
         let contentStr = '';
