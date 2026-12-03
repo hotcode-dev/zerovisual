@@ -16,6 +16,18 @@ export function makeTmpDir(prefix: string): string {
 }
 
 /**
+ * Remove a fixed test output directory if it exists (recursive, force).
+ * Idempotent — safe to call when the directory does not exist.
+ * Shared guard for test files that use fixed output dirs (not mkdtemp),
+ * where cleanupTmpDirs() is not applicable.
+ */
+export function removeIfExists(dir: string): void {
+  if (fs.existsSync(dir)) {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/**
  * Remove every directory recorded by makeTmpDir (recursive, force) and
  * reset the registry. Idempotent — safe to call when nothing is recorded.
  */

@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { makeTmpDir, cleanupTmpDirs } from '../helpers/tmp-dir.js';
+import { makeTmpDir, cleanupTmpDirs, removeIfExists } from '../helpers/tmp-dir.js';
 
 describe('tmp-dir helper (shared test fixture)', () => {
   afterEach(cleanupTmpDirs);
@@ -34,6 +34,26 @@ describe('tmp-dir helper (shared test fixture)', () => {
     fs.mkdirSync(`${dir}/nested/dir`, { recursive: true });
     fs.writeFileSync(`${dir}/nested/dir/file.txt`, 'data');
     cleanupTmpDirs();
+    expect(fs.existsSync(dir)).toBe(false);
+  });
+
+  it('removeIfExists removes an existing directory with nested contents', () => {
+    const dir = makeTmpDir('zv-remove-test-');
+    fs.mkdirSync(`${dir}/nested/deep`, { recursive: true });
+    fs.writeFileSync(`${dir}/nested/deep/file.png`, 'data');
+    removeIfExists(dir);
+    expect(fs.existsSync(dir)).toBe(false);
+  });
+
+  it('removeIfExists is a no-op when the directory does not exist', () => {
+    const missing = path.join(os.tmpdir(), 'zv-does-not-exist-xyz');
+    expect(() => removeIfExists(missing)).not.toThrow();
+  });
+
+  it('removeIfExists is idempotent when called repeatedly', () => {
+    const dir = makeTmpDir('zv-remove-test-');
+    removeIfExists(dir);
+    removeIfExists(dir);
     expect(fs.existsSync(dir)).toBe(false);
   });
 });

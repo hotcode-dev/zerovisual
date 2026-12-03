@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import sharp from 'sharp';
 import { makePng } from '../helpers/make-png.js';
+import { removeIfExists } from '../helpers/tmp-dir.js';
 
 // Spy on the core image pipeline functions with pass-through implementations:
 // the citty command `run` handlers call these locally, so spying here captures
@@ -54,7 +55,7 @@ describe('CLI numeric arg parsing (--padding / --quality)', () => {
   });
 
   afterEach(() => {
-    if (fs.existsSync(baseDir)) fs.rmSync(baseDir, { recursive: true, force: true });
+    removeIfExists(baseDir);
   });
 
   describe('--padding (regression)', () => {
