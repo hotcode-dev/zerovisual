@@ -611,6 +611,7 @@ async function generateBenchmarkDataset() {
       category: c.category,
       viewport: c.viewport,
       device: c.device,
+      url: c.url,
       diffPixels: diffCount,
       groundTruth: {
         ...c.groundTruth,

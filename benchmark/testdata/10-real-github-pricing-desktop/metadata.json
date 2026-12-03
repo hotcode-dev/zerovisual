@@ -6,6 +6,7 @@
     "width": 1280,
     "height": 800
   },
+  "url": "https://github.com/pricing",
   "diffPixels": 2693,
   "groundTruth": {
     "defect": "Primary Call to Action signup button shifted vertically by -30px behind sibling elements with negative z-index: -1 and orange background.",

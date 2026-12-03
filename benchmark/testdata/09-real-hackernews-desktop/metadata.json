@@ -6,6 +6,7 @@
     "width": 1280,
     "height": 800
   },
+  "url": "https://news.ycombinator.com/",
   "diffPixels": 270599,
   "groundTruth": {
     "defect": "Top navigation bar expanded with excessive 36px padding and bright red background #dc2626, and all navigation link text is hidden with font-size: 0px.",

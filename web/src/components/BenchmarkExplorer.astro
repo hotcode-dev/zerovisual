@@ -642,18 +642,6 @@ import benchmarkData from '../data/benchmark-sessions.json';
     const groundTruthDesc = document.getElementById('ground-truth-desc');
     const groundTruthFix = document.getElementById('ground-truth-fix');
 
-    function getDomainForCase(item) {
-      if (item.id.includes('wikipedia')) return 'https://www.wikipedia.org/';
-      if (item.id.includes('hackernews')) return 'https://news.ycombinator.com/';
-      if (item.id.includes('github-pricing')) return 'https://github.com/pricing';
-      if (item.id.includes('github-pr')) return 'https://github.com/hotcode-dev/zerovisual/pull/42';
-      if (item.id.includes('mdn')) return 'https://developer.mozilla.org/en-US/';
-      if (item.id.includes('saas')) return 'https://cloud-saas.example.com/pricing';
-      if (item.id.includes('ecommerce')) return 'https://store.example.com/cart';
-      if (item.id.includes('dashboard')) return 'https://analytics.internal/dashboard';
-      return 'https://app.example.com/';
-    }
-
     function renderActiveCase() {
       const item = benchmarkData[currentCaseIndex];
       if (!item) return;
@@ -669,7 +657,7 @@ import benchmarkData from '../data/benchmark-sessions.json';
       if (activeGroundTruthDefect) activeGroundTruthDefect.textContent = item.groundTruth.defect;
       if (activeTokenSavings) activeTokenSavings.textContent = `-${item.savings.imageTokens}`;
       if (activeByteSavings) activeByteSavings.textContent = `-${item.savings.bytes}`;
-      if (browserUrlText) browserUrlText.textContent = getDomainForCase(item);
+      if (browserUrlText) browserUrlText.textContent = item.url ?? 'https://app.example.com/';
       if (currentViewportDims) currentViewportDims.textContent = `${item.viewport.width} × ${item.viewport.height} px`;
 
       if (metricOptImgTokens) metricOptImgTokens.textContent = item.with.imageTokens.toLocaleString();
