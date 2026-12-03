@@ -282,11 +282,11 @@ To evaluate ZeroVisual in realistic production settings, we conducted an empiric
 | :---------------------------- | :-------------------------------- | :-------------------------- | :------------------------------ |
 | **Vision Image Tokens (ViT)** | **8,756 tokens**                  | **1,304 tokens**            | **-85.1% ViT Token Reduction**  |
 | **Network Payload Transfer**  | **638.9 KB**                      | **71.8 KB**                 | **-88.8% Bandwidth Reduced**    |
-| **Total Tokens Consumed**     | **25,748 tokens**                 | **18,105 tokens**           | **-29.7% Total Tokens Saved**   |
-| **Average Roundtrip Latency** | **67.4 seconds**                  | **66.4 seconds**            | **Faster Reasoning Turnaround** |
+| **Total Tokens Consumed**     | **27,139 tokens**                 | **18,105 tokens**           | **-33.3% Total Tokens Saved**   |
+| **Average Roundtrip Latency** | **75.1 seconds**                  | **66.8 seconds**            | **Faster Reasoning Turnaround** |
 | **Average Triage Accuracy**   | **59.1%**                         | **68.2%**                   | **+9.1% Accuracy Boost**        |
 
-> 🌐 **Interactive Explorer:** Explore all 11 real-world scenarios with side-by-side screenshots and VLM reasoning traces on our [Empirical Benchmark Explorer](https://hotcode-dev.github.io/zerovisual/guides/benchmarks/).
+> 🌐 **Interactive Explorer:** Explore all 11 scenarios (5 live + 6 synthetic) with side-by-side screenshots and VLM reasoning traces on our [Empirical Benchmark Explorer](https://hotcode-dev.github.io/zerovisual/guides/benchmarks/).
 
 ---
 
