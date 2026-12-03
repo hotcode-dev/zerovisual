@@ -267,4 +267,22 @@ describe('ZeroVisual Playwright Reporter Aggregation', () => {
     expect(images.expectedBase64).toBeUndefined();
     expect(images.expectedImagePath).toBeUndefined();
   });
+
+  it('should discover a bare diff.png attachment name with the simplified predicate', async () => {
+    const reporter = new ZeroVisualReporter({ outputDir: testOutputDir });
+    const diffBuffer = await createSyntheticDiffPng();
+    const mockTest = createMockTestCase(['app.spec.ts', 'Pricing Page', 'Card Alignment'], 'Desktop Chrome');
+    const mockResult = {
+      status: 'failed',
+      attachments: [{ name: 'diff.png', contentType: 'image/png', body: diffBuffer }]
+    } as unknown as TestResult;
+
+    await reporter.onTestEnd(mockTest, mockResult);
+    await reporter.onEnd({ status: 'failed' } as FullResult);
+
+    const content = JSON.parse(fs.readFileSync(path.join(testOutputDir, 'triage-ready.json'), 'utf-8'));
+    TriagePayloadSchema.parse(content);
+    expect(content.failures).toHaveLength(1);
+    expect(content.failures[0]!.viewports[0]!.images.diffBase64).toMatch(/^data:image\/webp;base64,/);
+  });
 });

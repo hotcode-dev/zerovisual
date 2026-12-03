@@ -29,7 +29,8 @@ export interface RegressionOptions {
 }
 
 /**
- * Recursively discovers all Playwright diff image files (*-diff.png or diff.png) in a directory.
+ * Recursively discovers all Playwright diff image files in a directory
+ * (any file whose name ends in `diff.png`, e.g. `test-name-diff.png` or a bare `diff.png`).
  */
 function findDiffFiles(dir: string): string[] {
   const results: string[] = [];
@@ -40,7 +41,7 @@ function findDiffFiles(dir: string): string[] {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       results.push(...findDiffFiles(fullPath));
-    } else if (entry.isFile() && (entry.name.endsWith('-diff.png') || entry.name.endsWith('diff.png'))) {
+    } else if (entry.isFile() && entry.name.endsWith('diff.png')) {
       results.push(fullPath);
     }
   }

@@ -37,9 +37,7 @@ export class ZeroVisualReporter implements Reporter {
     }
 
     // Look for visual diff attachments
-    const diffAttachment = result.attachments.find(
-      att => att.name.endsWith('-diff.png') || att.name.endsWith('diff.png')
-    );
+    const diffAttachment = result.attachments.find(att => att.name.endsWith('diff.png'));
 
     if (!diffAttachment) {
       return;
@@ -89,9 +87,7 @@ export class ZeroVisualReporter implements Reporter {
     // Check for optional actual and expected companion images
     const companionImages = await collectCompanionImages(
       suffix => {
-        const attachment = result.attachments.find(
-          att => att.name.endsWith(`-${suffix}.png`) || att.name.endsWith(`${suffix}.png`)
-        );
+        const attachment = result.attachments.find(att => att.name.endsWith(`${suffix}.png`));
         if (!attachment) return null;
         return attachment.body ?? (attachment.path ? fs.readFileSync(attachment.path) : null);
       },
