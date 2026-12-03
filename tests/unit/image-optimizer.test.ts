@@ -5,7 +5,6 @@ import sharp from 'sharp';
 import { makePng } from '../helpers/make-png.js';
 import { makeTmpDir, cleanupTmpDirs } from '../helpers/tmp-dir.js';
 import {
-  getProviderDimensions,
   detectDiffBoundingBox,
   optimizeImageForProvider,
   optimizeAndWriteCompanionImage,
@@ -13,40 +12,6 @@ import {
 } from '../../src/core/image-optimizer.js';
 
 describe('Model-Aware Image Optimizer', () => {
-  describe('getProviderDimensions', () => {
-    it('should return exact 512x512 tile grid for openai', () => {
-      expect(getProviderDimensions('openai')).toEqual({ maxWidth: 512, maxHeight: 512 });
-    });
-
-    it('should return exact 504x504 (18x18 grid of 28px patches) for anthropic', () => {
-      expect(getProviderDimensions('anthropic')).toEqual({ maxWidth: 504, maxHeight: 504 });
-    });
-
-    it('should return 768x768 for gemini standard and 384x384 for lowTokenMode', () => {
-      expect(getProviderDimensions('gemini', false)).toEqual({ maxWidth: 768, maxHeight: 768 });
-      expect(getProviderDimensions('gemini', true)).toEqual({ maxWidth: 384, maxHeight: 384 });
-    });
-
-    it('should return 768x768 for gemma standard and 384x384 for lowTokenMode', () => {
-      expect(getProviderDimensions('gemma', false)).toEqual({ maxWidth: 768, maxHeight: 768 });
-      expect(getProviderDimensions('gemma', true)).toEqual({ maxWidth: 384, maxHeight: 384 });
-    });
-
-    it('should return exact 560x560 for llama, 512x512 for mistral, and 384x384 for deepseek', () => {
-      expect(getProviderDimensions('llama')).toEqual({ maxWidth: 560, maxHeight: 560 });
-      expect(getProviderDimensions('mistral')).toEqual({ maxWidth: 512, maxHeight: 512 });
-      expect(getProviderDimensions('deepseek')).toEqual({ maxWidth: 384, maxHeight: 384 });
-    });
-
-    it('should return 448x448 default for local and respect custom dimensions', () => {
-      expect(getProviderDimensions('local')).toEqual({ maxWidth: 448, maxHeight: 448 });
-      expect(getProviderDimensions('local', false, { maxWidth: 640, maxHeight: 480 })).toEqual({
-        maxWidth: 640,
-        maxHeight: 480
-      });
-    });
-  });
-
   describe('detectDiffBoundingBox', () => {
     it('should detect minimal bounding box with 32px padding on synthetic 1920x1080 diff', async () => {
       // Create white 1920x1080 canvas

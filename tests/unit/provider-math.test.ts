@@ -48,6 +48,11 @@ describe('provider-math', () => {
       expect(getProviderDimensions('anthropic')).toEqual({ maxWidth: 504, maxHeight: 504 });
     });
 
+    it('returns 768x768 for gemini standard and 384x384 in lowTokenMode', () => {
+      expect(getProviderDimensions('gemini', false)).toEqual({ maxWidth: 768, maxHeight: 768 });
+      expect(getProviderDimensions('gemini', true)).toEqual({ maxWidth: 384, maxHeight: 384 });
+    });
+
     it('returns 768x768 for gemma standard', () => {
       expect(getProviderDimensions('gemma')).toEqual({ maxWidth: 768, maxHeight: 768 });
     });
