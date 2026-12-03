@@ -21,6 +21,7 @@ export interface OptimizeImageOptions {
   lowTokenMode?: boolean;
   customDimensions?: TileDimensions;
   cropBox?: BoundingBox;
+  /** WebP compression quality (1-100); out-of-range or non-integer values are clamped to the nearest valid value. */
   quality?: number;
 }
 
@@ -160,7 +161,14 @@ export async function optimizeImageForProvider(
 ): Promise<OptimizedImageResult> {
   const provider = options.provider ?? 'openai';
   const tileDims = getProviderDimensions(provider, options.lowTokenMode, options.customDimensions);
-  const quality = options.quality ?? 80;
+  // sharp.webp() throws unless quality is an integer in 1..100, so clamp any
+  // out-of-range / non-integer / non-finite input instead of letting raw
+  // sharp errors escape.
+  const rawQuality = options.quality;
+  const quality =
+    typeof rawQuality === 'number' && Number.isFinite(rawQuality)
+      ? Math.min(100, Math.max(1, Math.round(rawQuality)))
+      : 80;
 
   let pipeline = sharp(imageInput);
   const metadata = await pipeline.metadata();

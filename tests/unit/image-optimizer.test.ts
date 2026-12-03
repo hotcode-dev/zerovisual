@@ -118,6 +118,53 @@ describe('Model-Aware Image Optimizer', () => {
     });
   });
 
+  describe('quality clamping (sharp requires an integer quality in 1..100)', () => {
+    it('clamps high out-of-range quality to 100 instead of throwing a sharp exception', async () => {
+      const buffer = await makePng(120, 80, { r: 10, g: 10, b: 10 });
+
+      // Before the guard this rejected with "Expected integer between 1 and 100
+      // for quality but received 150 of type number".
+      const clamped = await optimizeImageForProvider(buffer, { provider: 'openai', quality: 150 });
+      const upperBound = await optimizeImageForProvider(buffer, { provider: 'openai', quality: 100 });
+
+      expect(clamped.format).toBe('webp');
+      expect(clamped.buffer.length).toBeGreaterThan(0);
+      // Clamping to the exact boundary must be byte-identical to passing 100.
+      expect(clamped.buffer).toEqual(upperBound.buffer);
+    });
+
+    it('clamps low out-of-range quality (0 and negative) to 1', async () => {
+      const buffer = await makePng(120, 80, { r: 10, g: 10, b: 10 });
+
+      const zero = await optimizeImageForProvider(buffer, { provider: 'openai', quality: 0 });
+      const negative = await optimizeImageForProvider(buffer, { provider: 'openai', quality: -5 });
+      const lowerBound = await optimizeImageForProvider(buffer, { provider: 'openai', quality: 1 });
+
+      expect(zero.buffer).toEqual(lowerBound.buffer);
+      expect(negative.buffer).toEqual(lowerBound.buffer);
+    });
+
+    it('rounds non-integer quality to the nearest integer instead of throwing', async () => {
+      const buffer = await makePng(120, 80, { r: 10, g: 10, b: 10 });
+
+      const fractional = await optimizeImageForProvider(buffer, { provider: 'openai', quality: 75.6 });
+      const rounded = await optimizeImageForProvider(buffer, { provider: 'openai', quality: 76 });
+
+      expect(fractional.buffer).toEqual(rounded.buffer);
+    });
+
+    it('falls back to the default quality 80 when quality is missing or non-finite', async () => {
+      const buffer = await makePng(120, 80, { r: 10, g: 10, b: 10 });
+
+      const missing = await optimizeImageForProvider(buffer, { provider: 'openai' });
+      const nan = await optimizeImageForProvider(buffer, { provider: 'openai', quality: Number.NaN });
+      const defaultQuality = await optimizeImageForProvider(buffer, { provider: 'openai', quality: 80 });
+
+      expect(missing.buffer).toEqual(defaultQuality.buffer);
+      expect(nan.buffer).toEqual(defaultQuality.buffer);
+    });
+  });
+
   describe('optimizeAndWriteCompanionImage', () => {
     let artifactsDir: string;
 
