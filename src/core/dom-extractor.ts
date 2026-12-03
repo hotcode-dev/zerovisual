@@ -1,6 +1,11 @@
 import type { Page } from '@playwright/test';
 import type { BoundingBox, HeuristicViolation } from './schema.js';
-import { lintElementHeuristics, lintPageLevelHeuristics, type LintElementInput } from './heuristic-linter.js';
+import {
+  INTERACTIVE_TAGS,
+  lintElementHeuristics,
+  lintPageLevelHeuristics,
+  type LintElementInput
+} from './heuristic-linter.js';
 import type { DesignMdSpec } from './design-md-parser.js';
 
 export const ALLOWED_STYLE_PROPS = [
@@ -474,8 +479,7 @@ export async function auditPageHeuristics(
         return {
           selector: getCssSelector(el, { skipNgClasses: false, maxClasses: 2, specialCaseBodyHtml: false }),
           tagName: tag,
-          isInteractive:
-            ['button', 'a', 'input', 'select', 'textarea'].includes(tag) || el.getAttribute('role') === 'button',
+          isInteractive: INTERACTIVE_TAGS.includes(tag) || el.getAttribute('role') === 'button',
           computedStyles: computed,
           effectiveBg,
           viewportWidth,

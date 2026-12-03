@@ -15,6 +15,8 @@ export interface RuleMetadata {
   impeccableAliases: string[];
 }
 
+export const INTERACTIVE_TAGS = ['button', 'a', 'input', 'select', 'textarea'];
+
 export const RULE_METADATA: Record<HeuristicRule, RuleMetadata> = {
   CONTRAST: {
     category: 'accessibility',
@@ -888,9 +890,8 @@ export function lintElementHeuristics(input: LintElementInput): HeuristicViolati
   }
 
   // 3. Tap target check for interactive elements on mobile
-  const interactiveTags = ['button', 'a', 'input', 'select', 'textarea'];
   const isTargetInteractive =
-    isInteractive || interactiveTags.includes(tagName.toLowerCase()) || computedStyles.cursor === 'pointer';
+    isInteractive || INTERACTIVE_TAGS.includes(tagName.toLowerCase()) || computedStyles.cursor === 'pointer';
 
   if (isTargetInteractive && isMobileViewport && boundingBox) {
     const tapRes = checkTapTarget({ width: boundingBox.width, height: boundingBox.height }, true);
