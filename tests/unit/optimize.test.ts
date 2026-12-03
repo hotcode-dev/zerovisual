@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { runCommand } from 'citty';
 import sharp from 'sharp';
 import { makePng } from '../helpers/make-png.js';
 import { estimateVisionTokens, optimizeImageStandalone } from '../../src/core/image-optimizer.js';
-import { runOptimizeCommand } from '../../src/cli/commands/optimize.js';
+import { optimizeCommand, runOptimizeCommand } from '../../src/cli/commands/optimize.js';
 
 describe('Image Optimization & Token Estimation', () => {
   const testDir = path.resolve(process.cwd(), './test-optimize-temp');
@@ -113,6 +114,29 @@ describe('Image Optimization & Token Estimation', () => {
       expect(meta.format).toBe('webp');
       expect(meta.width).toBeLessThanOrEqual(512);
       expect(meta.height).toBeLessThanOrEqual(512);
+    });
+  });
+
+  describe('optimizeCommand.run --quality argument validation', () => {
+    it.each(['0', '150', '-5', 'abc'])(
+      'rejects out-of-range or non-numeric --quality %j with a clean [ZeroVisual] error',
+      async quality => {
+        await expect(
+          runCommand(optimizeCommand, { rawArgs: ['screenshot.png', '--quality', quality] })
+        ).rejects.toThrow('[ZeroVisual] --quality must be an integer between 1 and 100');
+      }
+    );
+
+    it('accepts an in-range --quality and optimizes end-to-end', async () => {
+      const testImage = path.join(testDir, 'quality-ok.png');
+      fs.writeFileSync(testImage, await makePng(400, 300, { r: 10, g: 20, b: 30 }));
+
+      await runCommand(optimizeCommand, { rawArgs: [testDir, '--quality', '80'] });
+
+      const outPath = path.join(testDir, 'quality-ok.optimized.webp');
+      expect(fs.existsSync(outPath)).toBe(true);
+      const meta = await sharp(outPath).metadata();
+      expect(meta.format).toBe('webp');
     });
   });
 });

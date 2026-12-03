@@ -145,19 +145,22 @@ export const optimizeCommand = defineCommand({
       type: 'string',
       alias: 'q',
       default: '80',
-      description: 'WebP compression quality (default: 80)'
+      description: 'WebP compression quality, 1-100 (default: 80)'
     },
     json: jsonArg('Output JSON statistics to stdout')
   },
   async run({ args }) {
     const provider = TargetProviderSchema.parse(args.provider);
     const quality = parseInt(args.quality, 10);
+    if (!Number.isFinite(quality) || quality < 1 || quality > 100) {
+      throw new Error('[ZeroVisual] --quality must be an integer between 1 and 100');
+    }
     await runOptimizeCommand({
       input: args.input,
       output: args.output,
       provider,
       lowTokenMode: args.lowTokenMode,
-      quality: Number.isNaN(quality) ? 80 : quality,
+      quality,
       json: args.json
     });
   }
