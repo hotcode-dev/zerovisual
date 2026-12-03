@@ -72,6 +72,32 @@ describe('ZeroVisual CLI Commands Integration', () => {
       expect(diffImgPath).toBeDefined();
       expect(fs.existsSync(diffImgPath!)).toBe(true);
     });
+
+    it('should discover a bare diff.png file (no test-name prefix) with the simplified predicate', async () => {
+      const fixtureDir = path.join(cliOutputDir, 'my-test-Desktop-Chrome');
+      fs.mkdirSync(fixtureDir, { recursive: true });
+
+      const base = await makePng(600, 400, { r: 255, g: 255, b: 255 });
+      const red = await makePng(80, 40, { r: 255, g: 0, b: 0 });
+
+      const diffImg = await sharp(base)
+        .composite([{ input: red, left: 100, top: 100 }])
+        .png()
+        .toBuffer();
+
+      fs.writeFileSync(path.join(fixtureDir, 'diff.png'), diffImg);
+
+      const payload = await runRegressionCommand({
+        inputDir: cliOutputDir,
+        outputDir: cliOutputDir,
+        provider: 'openai'
+      });
+
+      expect(payload.failures).toHaveLength(1);
+      const content = JSON.parse(fs.readFileSync(path.join(cliOutputDir, 'triage-ready.json'), 'utf-8'));
+      TriagePayloadSchema.parse(content);
+      expect(content.failures[0]?.viewports[0]?.images.diffBase64).toMatch(/^data:image\/webp;base64,/);
+    });
   });
 
   describe('runEstimateCommand', () => {
