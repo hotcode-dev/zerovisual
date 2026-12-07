@@ -25,5 +25,16 @@ export default defineConfig([
     banner: {
       js: '#!/usr/bin/env node'
     }
+  },
+  {
+    entry: {
+      'reporter/index': 'src/reporter/index.ts'
+    },
+    format: ['esm'],
+    dts: true,
+    sourcemap: true,
+    clean: false,
+    shims: true,
+    target: 'node20'
   }
 ]);

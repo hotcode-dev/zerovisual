@@ -11,6 +11,11 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./reporter": {
+      "types": "./dist/reporter/index.d.ts",
+      "import": "./dist/reporter/index.js",
+      "default": "./dist/reporter/index.js"
+    },
     "./package.json": "./package.json"
   },
   "bin": {
