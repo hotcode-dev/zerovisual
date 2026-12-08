@@ -95,6 +95,62 @@ describe('ZeroVisual CLI Commands Integration', () => {
       TriagePayloadSchema.parse(content);
       expect(content.failures[0]?.viewports[0]?.images.diffBase64).toMatch(/^data:image\/webp;base64,/);
     });
+
+    it('writes the payload to an exact .json file path, creating parent dirs and no nested triage-ready.json directory', async () => {
+      const inputRoot = path.join(cliOutputDir, 'filemode-input');
+      const fixtureDir = path.join(inputRoot, 'button-Desktop-Chrome');
+      fs.mkdirSync(fixtureDir, { recursive: true });
+
+      const base = await makePng(600, 400, { r: 255, g: 255, b: 255 });
+      const red = await makePng(80, 40, { r: 255, g: 0, b: 0 });
+      const diffImg = await sharp(base)
+        .composite([{ input: red, left: 100, top: 100 }])
+        .png()
+        .toBuffer();
+      fs.writeFileSync(path.join(fixtureDir, 'button-diff.png'), diffImg);
+
+      // A .json output path whose parent directories do not exist yet.
+      const outputFile = path.join(cliOutputDir, 'filemode-out', 'nested', 'triage-ready.json');
+
+      await runRegressionCommand({
+        inputDir: inputRoot,
+        outputDir: outputFile,
+        provider: 'openai'
+      });
+
+      // Payload lands at exactly the given path (a file, not a directory).
+      expect(fs.existsSync(outputFile)).toBe(true);
+      expect(fs.statSync(outputFile).isFile()).toBe(true);
+
+      // The old buggy behavior nested the payload under a same-named directory.
+      expect(fs.existsSync(path.join(outputFile, 'triage-ready.json'))).toBe(false);
+
+      // Parent dirs created; WebP artifacts under <dirname>/artifacts/.
+      const artifactsDir = path.join(path.dirname(outputFile), 'artifacts');
+      expect(fs.existsSync(artifactsDir)).toBe(true);
+      expect(fs.readdirSync(artifactsDir).some(f => f.endsWith('.webp'))).toBe(true);
+
+      const content = JSON.parse(fs.readFileSync(outputFile, 'utf-8'));
+      TriagePayloadSchema.parse(content);
+    });
+
+    it('writes no output file in file-path mode when there are no diffs (empty early-return)', async () => {
+      const emptyDir = path.join(cliOutputDir, 'filemode-empty-input');
+      fs.mkdirSync(emptyDir, { recursive: true });
+
+      const outputFile = path.join(cliOutputDir, 'filemode-empty-out', 'triage-ready.json');
+
+      const payload = await runRegressionCommand({
+        inputDir: emptyDir,
+        outputDir: outputFile,
+        provider: 'openai'
+      });
+
+      expect(payload.failures).toHaveLength(0);
+      // Empty early-return must not write the payload file or create its parent dir.
+      expect(fs.existsSync(outputFile)).toBe(false);
+      expect(fs.existsSync(path.dirname(outputFile))).toBe(false);
+    });
   });
 
   describe('runEstimateCommand', () => {
