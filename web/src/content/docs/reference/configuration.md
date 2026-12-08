@@ -56,7 +56,7 @@ npx zerovisual regression [options]
 | Flag | Shorthand | Type | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `--input` | `-i` | `string` | `'./test-results'` | Path to the directory containing Playwright test run output and failure diffs. |
-| `--output` | `-o` | `string` | `'./test-results/triage-ready.json'` | Destination path for the generated triage JSON bundle. |
+| `--output` | `-o` | `string` | `'./test-results'` | Destination for the generated triage JSON bundle. When the path ends in `.json` and is not an existing directory, the bundle is written to exactly that file (parent dirs are created, WebP artifacts under its sibling `artifacts/` folder); otherwise the path is treated as a directory and the bundle is written to `<dir>/triage-ready.json` with artifacts in `<dir>/artifacts/`. |
 | `--provider` | `-p` | `string` | `'anthropic'` | Target vision provider (`openai`, `anthropic`, `gemini`, `gemma`, `qwen`, `local`). |
 | `--lowTokenMode` | | `boolean` | `false` | Enable aggressive low-token mode (e.g. 384×384 for Gemma/Gemini). |
 | `--padding` | | `number` | `32` | Context padding in pixels around the diff bounding box. |

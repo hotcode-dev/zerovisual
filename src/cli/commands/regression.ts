@@ -84,11 +84,34 @@ function inferTestId(filePath: string): { testId: string; testTitle: string } {
 }
 
 /**
+ * Returns true when `p` is an existing directory. Used to disambiguate a `.json`
+ * output path (the exact payload file) from a legacy directory of the same name.
+ */
+function isExistingDirectory(p: string): boolean {
+  try {
+    return fs.statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Programmatic execution function for the visual regression pre-processor.
  */
 export async function runRegressionCommand(options: RegressionOptions = {}): Promise<TriagePayload> {
   const inputDir = path.resolve(process.cwd(), options.inputDir ?? './test-results');
-  const outputDir = path.resolve(process.cwd(), options.outputDir ?? inputDir);
+  const resolvedOutput = path.resolve(process.cwd(), options.outputDir ?? inputDir);
+
+  // Dual --output contract (mirrors optimize.ts): a path ending in `.json` that is
+  // not an existing directory is the exact payload file — parent dirs are created as
+  // needed and WebP artifacts land in `<dirname>/artifacts/`. Anything else (a plain
+  // directory, the default, or an existing `*.json` directory) keeps directory
+  // semantics: payload at `<dir>/triage-ready.json`, artifacts at `<dir>/artifacts/`.
+  const isFilePathMode =
+    options.outputDir !== undefined && resolvedOutput.endsWith('.json') && !isExistingDirectory(resolvedOutput);
+
+  const outputDir = isFilePathMode ? path.dirname(resolvedOutput) : resolvedOutput;
+  const outputFile = isFilePathMode ? resolvedOutput : path.join(resolvedOutput, 'triage-ready.json');
   const provider = options.provider ?? 'openai';
   const lowTokenMode = options.lowTokenMode ?? false;
   const padding = options.padding ?? 32;
@@ -203,7 +226,6 @@ export async function runRegressionCommand(options: RegressionOptions = {}): Pro
 
   const validated = TriagePayloadSchema.parse(payload);
   fs.mkdirSync(outputDir, { recursive: true });
-  const outputFile = path.join(outputDir, 'triage-ready.json');
   fs.writeFileSync(outputFile, JSON.stringify(validated, null, 2), 'utf-8');
 
   if (options.json) {
@@ -262,7 +284,7 @@ export const regressionCommand = defineCommand({
       type: 'string',
       alias: 'o',
       default: './test-results',
-      description: 'Directory where triage-ready.json will be saved'
+      description: 'Output file path (ending in .json) or directory for the triage-ready.json payload'
     },
     provider: providerArg('openai'),
     lowTokenMode: lowTokenModeArg,
