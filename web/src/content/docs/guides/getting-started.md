@@ -96,6 +96,44 @@ The auto-fixture automatically detects test failure while the browser page is st
 When a visual test fails, ZeroVisual generates:
 `./test-results/triage-ready.json`.
 
+### C. Use an existing remote Chromium browser
+
+If your CI uses a remote Chromium browser, extend ZeroVisual's `test` rather
+than Playwright's original `test` so the automatic context fixture stays active.
+For example, use a CDP endpoint from a dedicated test browser (see
+[Cloudbrowser's connection guide](https://cloudbrowser.tv/docs/connections)
+for one tested provider).
+
+```typescript
+import { chromium } from '@playwright/test';
+import { test as base, expect } from 'zerovisual';
+
+const test = base.extend({
+  browser: [async ({}, use) => {
+    const endpoint = process.env.CDP_URL;
+    if (!endpoint) throw new Error('Set CDP_URL for the test browser');
+    const browser = await chromium.connectOverCDP(endpoint);
+    try {
+      await use(browser);
+    } finally {
+      await browser.close();
+    }
+  }, { scope: 'worker' }],
+});
+
+test('visual regression', async ({ page }) => {
+  await page.setContent('<main><h1>Example</h1><button>Preview</button></main>');
+  await expect(page).toHaveScreenshot('example.png');
+});
+```
+
+Keep the existing reporter configuration from section A; use the same browser
+environment and viewport for both baseline and comparison. This example uses
+Playwright's normal per-test context and avoids accessing a remote host's
+localhost. Keep the endpoint private, and stop or release the remote browser
+through its provider after the test run. The reporter export and asynchronous
+failure collection fixes must be present in your installed ZeroVisual version.
+
 ---
 
 ## 3. Standalone CLI Usage
