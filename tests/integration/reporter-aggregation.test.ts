@@ -124,6 +124,25 @@ describe('ZeroVisual Playwright Reporter Aggregation', () => {
     expect(failure.viewports[1]?.images.diffBase64).toMatch(/^data:image\/webp;base64,/);
   });
 
+  it('waits for unawaited onTestEnd calls before writing the triage payload', async () => {
+    const reporter = new ZeroVisualReporter({ outputDir: testOutputDir });
+    const diff = await createSyntheticDiffPng();
+    const title = ['checkout.spec.ts', 'Checkout', 'Visual regression'];
+    const desktop = reporter.onTestEnd(createMockTestCase(title, 'Desktop'), createMockTestResult('failed', diff));
+    const mobile = reporter.onTestEnd(createMockTestCase(title, 'Mobile'), createMockTestResult('failed', diff));
+
+    // Playwright awaits onEnd, but does not await onTestEnd.
+    await reporter.onEnd({ status: 'failed' } as FullResult);
+    const outputFile = path.join(testOutputDir, 'triage-ready.json');
+    const content = fs.existsSync(outputFile) ? fs.readFileSync(outputFile, 'utf-8') : null;
+    // Drain the original promises even on the unfixed reporter so cleanup is safe.
+    await Promise.all([desktop, mobile]);
+    expect(content).not.toBeNull();
+    const payload = TriagePayloadSchema.parse(JSON.parse(content!));
+    expect(payload.failures).toHaveLength(1);
+    expect(payload.failures[0]!.viewports.map(view => view.project).sort()).toEqual(['Desktop', 'Mobile']);
+  });
+
   it('should ingest authentic AOM and computed styles from zerovisual-context.json attachment', async () => {
     const reporter = new ZeroVisualReporter({
       outputDir: testOutputDir,
