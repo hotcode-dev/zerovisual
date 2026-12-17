@@ -113,7 +113,7 @@ npx zerovisual optimize ./screenshot.png --provider anthropic
 npx zerovisual-optimize ./bug-report.png --provider openai
 
 # Batch optimize a directory of UI screenshots:
-npx zerovisual optimize ./screenshots-dir --provider gemini --low-token
+npx zerovisual optimize ./screenshots-dir --provider gemini --lowTokenMode
 ```
 
 ### B. Audit Live Web UI & Eliminate Rendered AI Slop (`zerovisual design-qa`)
@@ -129,8 +129,8 @@ npx zerovisual design-qa \
 # Specify an explicit DESIGN.md file and custom max violation crops
 npx zerovisual design-qa \
   --url http://localhost:3000 \
-  --design-md ./DESIGN.md \
-  --max-crops 4 \
+  --designMd ./DESIGN.md \
+  --maxCrops 4 \
   --provider anthropic
 
 # Audit against an open-source Penpot design export
@@ -138,7 +138,7 @@ npx zerovisual design-qa \
   --url http://localhost:3000/checkout \
   --penpot ./designs/checkout.svg \
   --provider gemini \
-  --low-token
+  --lowTokenMode
 ```
 
 ### C. Triage Existing Visual Failures in CI (`zerovisual regression`)

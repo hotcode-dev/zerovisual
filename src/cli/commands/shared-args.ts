@@ -4,7 +4,7 @@ type BoolArg = { type: 'boolean'; default: boolean; description: string };
 type StrArg = { type: 'string'; alias: 'p'; default: string; description: string };
 
 /**
- * Shared citty arg definitions for the `--provider`, `--low-token-mode`, and
+ * Shared citty arg definitions for the `--provider`, `--lowTokenMode`, and
  * `--json` args used by design-qa, regression, optimize, and estimate.
  * `type` must stay a required literal (citty's optional `ArgDef` would make
  * `ParsedArgs` fall back to `string | boolean | string[]`), and the provider
@@ -24,7 +24,7 @@ export function providerArg(defaultProvider: 'openai' | 'anthropic'): StrArg {
   };
 }
 
-/** `--low-token-mode` arg, identical for every command that accepts it. */
+/** `--lowTokenMode` arg, identical for every command that accepts it. */
 export const lowTokenModeArg: BoolArg = {
   type: 'boolean',
   default: false,
