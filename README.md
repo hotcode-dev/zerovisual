@@ -140,7 +140,7 @@ export default defineConfig({
     [
       'zerovisual/reporter',
       {
-        targetProvider: 'anthropic', // 'openai' | 'anthropic' | 'gemini' | 'local' | 'llama' | 'mistral' | 'deepseek'
+        targetProvider: 'anthropic', // 'openai' | 'anthropic' | 'gemini' | 'local' | 'qwen' | 'gemma' | 'llama' | 'mistral' | 'deepseek'
         padding: 32, // Context pixels around the diff bounding box
         outputDir: './test-results' // Output folder for triage-ready.json
       }

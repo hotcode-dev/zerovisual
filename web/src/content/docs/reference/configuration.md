@@ -35,7 +35,7 @@ export default defineConfig({
 
 | Property | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `targetProvider` | `'openai' \| 'anthropic' \| 'gemini' \| 'gemma' \| 'qwen' \| 'llama' \| 'mistral' \| 'deepseek' \| 'local'` | `'anthropic'` | Target Vision LLM provider. Selects the exact tile grid downscaling dimensions (e.g., 504px for Anthropic/Qwen, 512px for OpenAI/Mistral, 768px for Gemma/Gemini, 560px for Llama 3.2 Vision, 384px for DeepSeek-VL). |
+| `targetProvider` | `'openai' \| 'anthropic' \| 'gemini' \| 'gemma' \| 'qwen' \| 'llama' \| 'mistral' \| 'deepseek' \| 'local'` | `'openai'` | Target Vision LLM provider. Selects the exact tile grid downscaling dimensions (e.g., 504px for Anthropic/Qwen, 512px for OpenAI/Mistral, 768px for Gemma/Gemini, 560px for Llama 3.2 Vision, 384px for DeepSeek-VL). |
 | `lowTokenMode` | `boolean` | `false` | When `true`, enables aggressive downscaling (e.g., reduces Gemma/Gemini from 768×768 to 384×384) to cut token consumption and latency in half. |
 | `padding` | `number` | `32` | Number of context pixels added around all four edges of the diff bounding box. Clamped to image boundaries. |
 | `outputDir` | `string` | `'./test-results'` | Directory where the generated `triage-ready.json` artifact bundle will be written upon test completion. |
@@ -57,9 +57,10 @@ npx zerovisual regression [options]
 | :--- | :--- | :--- | :--- | :--- |
 | `--input` | `-i` | `string` | `'./test-results'` | Path to the directory containing Playwright test run output and failure diffs. |
 | `--output` | `-o` | `string` | `'./test-results'` | Destination for the generated triage JSON bundle. When the path ends in `.json` and is not an existing directory, the bundle is written to exactly that file (parent dirs are created, WebP artifacts under its sibling `artifacts/` folder); otherwise the path is treated as a directory and the bundle is written to `<dir>/triage-ready.json` with artifacts in `<dir>/artifacts/`. |
-| `--provider` | `-p` | `string` | `'anthropic'` | Target vision provider (`openai`, `anthropic`, `gemini`, `gemma`, `qwen`, `local`). |
+| `--provider` | `-p` | `string` | `'openai'` | Target vision provider (`openai`, `anthropic`, `gemini`, `local`, `qwen`, `gemma`, `llama`, `mistral`, `deepseek`). |
 | `--lowTokenMode` | | `boolean` | `false` | Enable aggressive low-token mode (e.g. 384×384 for Gemma/Gemini). |
 | `--padding` | | `number` | `32` | Context padding in pixels around the diff bounding box. |
+| `--json` | | `boolean` | `false` | Output concise JSON triage summary (with WebP file paths) to stdout. |
 
 ---
 
@@ -102,7 +103,7 @@ npx zerovisual-optimize <input-path> [options]
 | :--- | :--- | :--- | :--- | :--- |
 | `input` | *(Positional)* | `string` | *Required* | Path to an image file or directory of images to optimize. |
 | `--output` | `-o` | `string` | `undefined` | Output path for the optimized WebP file or directory. Defaults to `<filename>.optimized.webp`. |
-| `--provider` | `-p` | `string` | `'anthropic'` | Target vision provider (`openai`, `anthropic`, `gemini`, `gemma`, `qwen`, `local`). |
+| `--provider` | `-p` | `string` | `'anthropic'` | Target vision provider (`openai`, `anthropic`, `gemini`, `local`, `qwen`, `gemma`, `llama`, `mistral`, `deepseek`). |
 | `--lowTokenMode` | | `boolean` | `false` | Enable aggressive token downscaling (e.g. 384×384 for Gemma/Gemini). |
 | `--quality` | `-q` | `number` | `80` | WebP compression quality (1-100). |
 | `--json` | | `boolean` | `false` | Outputs JSON formatted statistics to stdout. |
