@@ -25,12 +25,22 @@ export function normalizeTestId(titlePath: string[]): string {
 export class ZeroVisualReporter implements Reporter {
   private config: ZeroVisualConfig;
   private failureMap = new Map<string, FailureEntry>();
+  private pending: Promise<void>[] = [];
 
   constructor(options: Partial<ZeroVisualConfig> = {}) {
     this.config = ZeroVisualConfigSchema.parse(options);
   }
 
-  async onTestEnd(test: TestCase, result: TestResult): Promise<void> {
+  onTestEnd(test: TestCase, result: TestResult): Promise<void> {
+    const task = this.collectFailure(test, result);
+    this.pending.push(task);
+    // Playwright does not await onTestEnd. Observe rejection immediately,
+    // then propagate it when Playwright awaits onEnd.
+    void task.catch(() => {});
+    return task;
+  }
+
+  private async collectFailure(test: TestCase, result: TestResult): Promise<void> {
     // Zero-Token Law: Passing tests consume zero AI tokens and perform zero transformations
     if (result.status === 'passed') {
       return;
@@ -171,6 +181,7 @@ export class ZeroVisualReporter implements Reporter {
   }
 
   async onEnd(_result: FullResult): Promise<void> {
+    await Promise.all(this.pending);
     if (this.failureMap.size === 0) {
       return;
     }
