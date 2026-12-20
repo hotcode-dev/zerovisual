@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import sharp from 'sharp';
 import type { TestCase, TestResult, FullResult } from '@playwright/test/reporter';
 import { makePng } from '../helpers/make-png.js';
@@ -141,6 +141,33 @@ describe('ZeroVisual Playwright Reporter Aggregation', () => {
     const payload = TriagePayloadSchema.parse(JSON.parse(content!));
     expect(payload.failures).toHaveLength(1);
     expect(payload.failures[0]!.viewports.map(view => view.project).sort()).toEqual(['Desktop', 'Mobile']);
+  });
+
+  it('writes the valid failure when another diff cannot be decoded', async () => {
+    const reporter = new ZeroVisualReporter({ outputDir: testOutputDir });
+    const diff = await createSyntheticDiffPng();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const tasks = [
+      reporter.onTestEnd(
+        createMockTestCase(['checkout.spec.ts', 'Unreadable diff'], 'Desktop'),
+        createMockTestResult('failed', Buffer.from('invalid PNG'))
+      ),
+      reporter.onTestEnd(
+        createMockTestCase(['checkout.spec.ts', 'Readable diff'], 'Desktop'),
+        createMockTestResult('failed', diff)
+      )
+    ];
+
+    try {
+      await expect(reporter.onEnd({ status: 'failed' } as FullResult)).resolves.toBeUndefined();
+      const content = fs.readFileSync(path.join(testOutputDir, 'triage-ready.json'), 'utf-8');
+      const payload = TriagePayloadSchema.parse(JSON.parse(content));
+      expect(payload.failures.map(failure => failure.testId)).toEqual(['readable-diff']);
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      await Promise.allSettled(tasks);
+      warn.mockRestore();
+    }
   });
 
   it('should ingest authentic AOM and computed styles from zerovisual-context.json attachment', async () => {

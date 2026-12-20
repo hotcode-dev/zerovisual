@@ -100,9 +100,7 @@ When a visual test fails, ZeroVisual generates:
 
 If your CI uses a remote Chromium browser, extend ZeroVisual's `test` rather
 than Playwright's original `test` so the automatic context fixture stays active.
-For example, use a CDP endpoint from a dedicated test browser (see
-[Cloudbrowser's connection guide](https://cloudbrowser.tv/docs/connections)
-for one tested provider).
+Use a CDP endpoint from a dedicated test browser.
 
 ```typescript
 import { chromium } from '@playwright/test';
@@ -131,8 +129,7 @@ Keep the existing reporter configuration from section A; use the same browser
 environment and viewport for both baseline and comparison. This example uses
 Playwright's normal per-test context and avoids accessing a remote host's
 localhost. Keep the endpoint private, and stop or release the remote browser
-through its provider after the test run. The reporter export and asynchronous
-failure collection fixes must be present in your installed ZeroVisual version.
+through its provider after the test run.
 
 ---
 
