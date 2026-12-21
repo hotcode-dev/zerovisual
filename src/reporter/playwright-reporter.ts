@@ -25,17 +25,27 @@ export function normalizeTestId(titlePath: string[]): string {
 export class ZeroVisualReporter implements Reporter {
   private config: ZeroVisualConfig;
   private failureMap = new Map<string, FailureEntry>();
+  private pending: Promise<void>[] = [];
 
   constructor(options: Partial<ZeroVisualConfig> = {}) {
     this.config = ZeroVisualConfigSchema.parse(options);
   }
 
-  async onTestEnd(test: TestCase, result: TestResult): Promise<void> {
-    // Zero-Token Law: Passing tests consume zero AI tokens and perform zero transformations
+  onTestEnd(test: TestCase, result: TestResult): Promise<void> {
+    // Zero-Token Law: passing tests need no artifact collection.
     if (result.status === 'passed') {
-      return;
+      return Promise.resolve();
     }
 
+    const task = this.collectFailure(test, result);
+    this.pending.push(task);
+    // Playwright does not await onTestEnd. Observe rejection immediately,
+    // then report failed collection when Playwright awaits onEnd.
+    void task.catch(() => {});
+    return task;
+  }
+
+  private async collectFailure(test: TestCase, result: TestResult): Promise<void> {
     // Look for visual diff attachments
     const diffAttachment = result.attachments.find(att => att.name.endsWith('diff.png'));
 
@@ -171,6 +181,12 @@ export class ZeroVisualReporter implements Reporter {
   }
 
   async onEnd(_result: FullResult): Promise<void> {
+    const settled = await Promise.allSettled(this.pending.splice(0));
+    for (const result of settled) {
+      if (result.status === 'rejected') {
+        console.warn('[ZeroVisual] Could not collect a Playwright visual failure:', result.reason);
+      }
+    }
     if (this.failureMap.size === 0) {
       return;
     }
