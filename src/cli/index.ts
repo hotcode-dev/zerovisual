@@ -4,11 +4,12 @@ import { designQaCommand } from './commands/design-qa.js';
 import { optimizeCommand } from './commands/optimize.js';
 import { estimateCommand } from './commands/estimate.js';
 import { findUnknownOptionTokens, type ScannableArgs } from './unknown-args.js';
+import { cliVersion } from './version.js';
 
 export const mainCommand = defineCommand({
   meta: {
     name: 'zerovisual',
-    version: '0.2.0',
+    version: cliVersion,
     description: 'Zero-API-key visual regression, UI design QA, and model-aware image optimizer'
   },
   subCommands: {
