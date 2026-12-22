@@ -72,7 +72,6 @@ export const estimateCommand = defineCommand({
     },
     height: {
       type: 'string',
-      alias: 'h',
       required: true,
       description: 'Image pixel height (e.g. 1080)'
     },
