@@ -123,7 +123,7 @@ npx zerovisual estimate --width 1920 --height 1080 --provider anthropic --json
 | Flag | Shorthand | Type | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `--width` | `-w` | `number` | *Required* | Image pixel width (e.g., `1920`). |
-| `--height` | `-h` | `number` | *Required* | Image pixel height (e.g., `1080`). |
+| `--height` | | `number` | *Required* | Image pixel height (e.g., `1080`). |
 | `--provider` | `-p` | `string` | `'anthropic'` | Target vision provider (`openai`, `anthropic`, `gemini`, `gemma`, `qwen`, `llama`, `mistral`, `deepseek`, `local`). |
 | `--lowTokenMode` | | `boolean` | `false` | Enable aggressive low-token mode (e.g. 384×384 for Gemma/Gemini). |
 | `--json` | | `boolean` | `false` | Outputs JSON formatted token estimate summary to stdout. |
