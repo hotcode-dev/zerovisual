@@ -299,6 +299,9 @@ To evaluate ZeroVisual in realistic production settings, we conducted an empiric
 | `gemma` / `gemini`       | `768 × 768 px`                | Fits 1 native Gemma / Gemini multimodal tile          | ~258 tokens                 |
 | `gemma` (`lowTokenMode`) | `384 × 384 px`                | Sub-384px single base tile optimization               | ~258 tokens (ultra-fast)    |
 | `qwen`                   | `504 × 504 px`                | Dynamic 2D spatial patch grid (`28×28 px`)            | ~28 – 324 tokens            |
+| `llama`                  | `560 × 560 px`                | Fits 1 native Llama 3.2 Vision `560px` tile           | ~324 tokens                 |
+| `mistral`                | `512 × 512 px`                | Continuous `16 × 16 px` patch grid (Pixtral)          | ~1 – 1,024 tokens           |
+| `deepseek`               | `384 × 384 px`                | Fits 1 native DeepSeek-VL `384px` tile                | ~576 tokens                 |
 | `local`                  | `448 × 448 px` (configurable) | Optimized for local VLMs (`28px` / `14px` patch ViTs) | Local compute               |
 
 ---
