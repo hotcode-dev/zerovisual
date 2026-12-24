@@ -305,7 +305,7 @@ To evaluate ZeroVisual in realistic production settings, we conducted an empiric
 
 ## 📚 Complete Documentation & Guides
 
-Our full documentation website is located in [`/web`](file:///Users/ntsd/git/hotcode/zerovisual/web) (built with Astro Starlight). Run it locally with `npm run docs:dev` or explore online:
+Our full documentation website is located in [`/web`](web) (built with Astro Starlight). Run it locally with `npm run docs:dev` or explore online:
 
 - 📖 **[Getting Started Guide](https://hotcode-dev.github.io/zerovisual/guides/getting-started):** Complete 1-command skill installation, Playwright configuration, and CLI usage.
 - ⚙️ **[How It Works (Deep Dive)](https://hotcode-dev.github.io/zerovisual/guides/how-it-works):** The 10 core architectural features under the hood (Zero-Token Law, Bounding Box detection + context padding, `withoutEnlargement: true`, WebP quality 80 byte savings vs. token savings, multi-viewport aggregation, scoped AOM extraction, and heuristic linter math).
