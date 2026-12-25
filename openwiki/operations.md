@@ -1,10 +1,12 @@
 ---
 type: 'Reference'
 title: 'Testing, Benchmarking, Docs Site & Skills'
+description: 'Operational surface of ZeroVisual: tsup build entries, the precommit gate, the Vitest suite and shared test helpers, the token-benchmark harness, the Astro docs site, bundled agent skills, and CI/release automation.'
+tags: [operations, testing, benchmark, docs-site, skills, ci]
 openwiki_generated: true
 verified:
-  - by: openwiki/0.6.0
-    at: 2026-11-25T04:42:05.705Z
+  - by: openwiki/0.9.0
+    at: 2026-12-25T22:38:30.023Z
 sources:
   - id: openwiki-source-9ab161c6e9774cf771b19ced
     resource: repo://.zerofactory/precommit.sh
@@ -14,37 +16,38 @@ sources:
     resource: repo://benchmark/runner.ts
   - id: openwiki-source-5b54a58d1b51cd490b0e7162
     resource: repo://package.json
-  - id: openwiki-source-cdeb598f432f92191670c9ce
-    resource: repo://skills/zerovisual-design-qa/scripts/design-qa.mjs
-  - id: openwiki-source-06ec38aecde1aa2ff75afff7
-    resource: repo://skills/zerovisual-optimize/scripts/optimize.mjs
+  - id: openwiki-source-e356dfe8d531a53c52c1d49b
+    resource: repo://skills/_shared/cli.mjs
   - id: openwiki-source-2a8e3785f33cdc5098e8fddb
     resource: repo://skills/zerovisual-regression/scripts/regression.mjs
   - id: openwiki-source-b3eab26b5be7a990bac0d6c3
     resource: repo://src/core/schema-generator.ts
+  - id: openwiki-source-725d9e39b25334d3d3beffce
+    resource: repo://tests/helpers/read-repo-file.ts
   - id: openwiki-source-c56c4f3cc23322b3fe3923a7
     resource: repo://tests/integration/cli-commands.test.ts
   - id: openwiki-source-2086618364f2b15b3b86d2db
     resource: repo://tests/integration/reporter-aggregation.test.ts
-  - id: openwiki-source-2638704953ea6421043895d4
-    resource: repo://tests/unit/provider-math.test.ts
+  - id: openwiki-source-98d5ddb014a0fd4d678f6f2a
+    resource: repo://tsconfig.json
   - id: openwiki-source-fbadcd8591b65031efaaedce
     resource: repo://vitest.config.ts
   - id: openwiki-source-93e32ce595019b4da910d44d
     resource: repo://web/astro.config.mjs
   - id: openwiki-source-14e56945b7c632a3b335dcec
     resource: repo://web/package.json
-generated: { by: 'hermes', at: '2026-11-25T04:42:05.705Z' }
+generated: { by: 'hermes', at: '2026-12-25T22:25:56.434Z' }
 ---
 
 # Testing, Benchmarking, Docs Site & Skills
 
 ## Build (`tsup`)
 
-`tsup.config.ts` builds two ESM entries targeting `node20` with sourcemaps:
+`tsup.config.ts` builds three ESM entries targeting `node20` with sourcemaps:
 
 - **Library**: `src/index.ts` → `dist/index.js` with `.d.ts` emission (the published `main`/`module`).
 - **CLI**: `src/cli/index.ts` → `dist/cli/index.js` with a `#!/usr/bin/env node` banner; backs both npm bins.
+- **Reporter**: `src/reporter/index.ts` → `dist/reporter/index.js` with `.d.ts` emission; backs the `zerovisual/reporter` subpath export so Playwright configs can resolve the reporter without reaching into `dist/` (a missing subpath fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`).
 
 `npm run build` runs tsup; `prepublishOnly` chains typecheck → test → build.
 
@@ -61,22 +64,23 @@ Runs in three phases (default `all`; subcommands `format|build|test|install-hook
 
 ## Vitest suite
 
-`vitest.config.ts` runs `tests/**/*.test.ts` in the node environment with `globals: true`; tests import from `../../src/...js` directly, so the suite exercises the source tree, not `dist/`.
+`vitest.config.ts` runs `tests/**/*.test.ts` in the node environment with `globals: true`; tests import from `../../src/...js` directly, so the suite exercises the source tree, not `dist/`. It also passes the root `tsconfig.json` verbatim as `esbuild.tsconfigRaw` so files under `web/` (which extend `astro/tsconfigs/strict`, unavailable at the root) transform without per-file tsconfig resolution.
 
-- **`tests/unit/`** — one file per core module: `provider-math` (tile/token math), `provider-classification` (`classifyProvider` from `benchmark/provider.ts`), `image-optimizer` (diff bbox + provider optimization with sharp temp files), `optimize` (including the CLI command end-to-end), `schema` (Zod canonical schemas), `heuristic-linter` (26-rule linter + DESIGN.md drift), `penpot-parser` (SVG/JSON/DTCG + DOM diff), `skills-generation` (regenerates skill `output.schema.json`), `fixture` (mocks Playwright `Page`/`TestInfo`).
+- **`tests/helpers/`** — shared fixtures/utilities: `read-repo-file.ts` (the only sanctioned repo-file reader for source guards), `make-png.ts` (sharp PNG fixtures), `tmp-dir.ts`, `css-rule-body.ts`, `extract-function-source.ts`.
+- **`tests/unit/`** — ~47 files: core-module specs (`provider-math`, `image-optimizer`, `heuristic-linter`, `penpot-parser`, `schema`, `fixture`, …) plus drift guards pinning docs/README/package surfaces against the code (`cli-docs-flag-drift`, `cli-version`, `cli-reserved-alias`, `readme-provider-grid-drift`, `readme-dead-file-links`, `benchmark-summary-drift`, `tsconfig-benchmark-coverage`, web CSS/dead-asset guards).
 - **`tests/integration/`** — `cli-commands.test.ts` drives `runRegressionCommand`/`runDesignQaCommand`/`runEstimateCommand` against real fixtures and validates outputs against `TriagePayloadSchema`; `reporter-aggregation.test.ts` exercises `ZeroVisualReporter` with synthetic `TestCase`/`TestResult` objects, asserting multi-viewport aggregation and `triage-ready.json`.
 
-Benchmark and a few integration paths reference built `dist/index.js`, so build before benchmark-related code.
+Benchmark and integration paths import shared code from `src/` directly (never the gitignored `dist/` build artifact), and `tsconfig.json` includes `benchmark/**/*.ts` so the typecheck gate covers the harness.
 
 ## Token-benchmark harness (`benchmark/`)
 
 Standalone A/B evaluation of token savings without an LLM SDK — calls an OpenAI-compatible chat endpoint over plain `fetch`.
 
-- **`provider.ts`** — single source of truth for benchmark config: `classifyProvider(model)` → `qwen|gemini|local` and `readBenchmarkEnv()` (parses `benchmark/.env`; skips blanks/comments, preserves embedded `=`). Both are shared by `runner.ts` and `export-web-data.ts` so classification cannot drift.
+- **`provider.ts`** — single source of truth for benchmark config: `classifyProvider(model)` → `qwen|gemini|local`, `readBenchmarkEnv()` (parses `benchmark/.env`; skips blanks/comments, preserves embedded `=`), `listCaseDirs()`, and the pinned `DEFAULT_AGENT_MODEL`, `BENCHMARK_WEBP_QUALITY` (85), `BENCHMARK_CROP_PADDING_PX` (32) constants. Shared by `runner.ts` and `export-web-data.ts` so classification and case discovery cannot drift.
 - **`generate-dataset.ts`** (`npm run benchmark:dataset`) — renders 11 cases (6 synthetic HTML pairs + 5 real sites) with Playwright headless Chromium, writes `baseline.png`/`actual.png`/`diff.png` (sharp raw-pixel comparison, threshold >15/channel, Playwright magenta `#ff00ff`) plus `metadata.json` with `groundTruth` and a verified `expectedBoundingBox` under `benchmark/testdata/<id>/`.
 - **`runner.ts`** (`npm run benchmark`) — per case, two modes: **A** sends the raw full-viewport PNG; **B** runs `detectDiffBoundingBox` → `optimizeImageForProvider` (crop + tile-downscale WebP, quality 85) using the classified provider. Both call the VLM with a fixed QA prompt; `callVlmWithRetry` retries 429/5xx and transient image 400s with backoff + jitter. Accuracy scores via keyword match against ground truth (element ≤35, defect ≤35, root-cause/fix ≤30; `defectFound` at score ≥ 50). Writes `benchmark-summary.json`, `benchmark-report.md`, and per-run session JSONs under `benchmark/results/sessions/`.
 
-The benchmark needs a VLM endpoint (+ optional keys) in `benchmark/.env` — a manual dev tool, not part of CI. `export-web-data.ts` converts results into `web/public/benchmark-data/` + `web/src/data/benchmark-sessions.json` for the docs site.
+The benchmark needs a VLM endpoint (+ optional keys) in `benchmark/.env` — a manual dev tool, not part of CI. `export-web-data.ts` converts results into `web/public/benchmark-data/` + `web/src/data/benchmark-sessions.json` for the docs site, threading each case's `url` through the export (the hardcoded `getDomainForCase()` lookup was deleted); README, the benchmarks guide, and the docs homepage regenerate from that JSON under a drift test.
 
 ## Docs site (`web/`)
 
@@ -88,4 +92,9 @@ The benchmark needs a VLM endpoint (+ optional keys) in `benchmark/.env` — a m
 
 ## Bundled agent skills (`skills/`)
 
-Published with the npm package. Each of `zerovisual-regression`, `zerovisual-design-qa`, `zerovisual-optimize` ships a `SKILL.md` rubric plus a thin `scripts/*.mjs` wrapper that resolves the CLI binary from repo-local `dist/cli/index.js`, cwd `dist/`, or `node_modules/zerovisual`, falling back to `npx --yes zerovisual`; scripts forward all arguments and exit with the CLI's status — no logic lives in them. `writeSkillSchemas()` (regenerated by `tests/unit/skills-generation.test.ts`) keeps the committed `output.schema.json` verdict schemas in sync with `RegressionVerdictSchema`/`DesignQaVerdictSchema`.
+Published with the npm package. Each of `zerovisual-regression`, `zerovisual-design-qa`, `zerovisual-optimize` ships a `SKILL.md` rubric plus a thin `scripts/*.mjs` wrapper; the resolve-and-run logic lives once in `skills/_shared/cli.mjs` (`resolveLocalCli`/`runZerovisualCli`): repo-local `dist/cli/index.js`, cwd `dist/`, or `node_modules/zerovisual`, falling back to `npx --yes zerovisual`. Wrappers forward all arguments and exit with the CLI's status — no logic lives in them. `writeSkillSchemas()` (regenerated by `tests/unit/skills-generation.test.ts`) keeps the committed `output.schema.json` verdict schemas in sync with `RegressionVerdictSchema`/`DesignQaVerdictSchema`.
+
+## CI & release automation (`.github/workflows/`)
+
+- **`ci.yml`** — on push/PR to `main`: a Lint & Format job (typecheck + `prettier --check`, Node from `.nvmrc`, npm cache) and a Build & Test matrix job (Node 20/22: `npm run build` + `npm test`).
+- **`release.yml`** — on push to `main` (or `workflow_dispatch` with `bump` + `dry_run` inputs): automated semver bumping (`npm version`) and npm publish (`--provenance`, `NPM_TOKEN` secret), migrated from tag-push to main-branch execution so the version bump and publish happen in one flow. `benchmark/results/` artifacts are gitignored so release runs never carry stale session data.

@@ -1,18 +1,22 @@
 ---
 type: 'Reference'
 title: 'Quickstart & Task Routing'
+description: 'ZeroVisual quickstart: install/build/test commands, the CLI surface with per-command provider defaults, where to read by concern, and the conventions agents must follow.'
+tags: [quickstart, cli, commands, conventions, routing]
 openwiki_generated: true
 verified:
-  - by: openwiki/0.6.0
-    at: 2026-11-25T04:42:05.705Z
+  - by: openwiki/0.9.0
+    at: 2026-12-25T22:38:30.023Z
 sources:
   - id: openwiki-source-5b54a58d1b51cd490b0e7162
     resource: repo://package.json
   - id: openwiki-source-69f1465f9bd0baca2064728f
     resource: repo://src/cli/index.ts
+  - id: openwiki-source-eddba91d2d5c641379f3938c
+    resource: repo://src/cli/version.ts
   - id: openwiki-source-d1fbef09192ffbab6eff0bc2
     resource: repo://src/index.ts
-generated: { by: 'hermes', at: '2026-11-25T04:42:05.705Z' }
+generated: { by: 'hermes', at: '2026-12-25T22:25:56.434Z' }
 ---
 
 # Quickstart & Task Routing
@@ -24,9 +28,9 @@ ZeroVisual is a zero-API-key TypeScript npm package (`zerovisual`, ESM, node ≥
 | Task           | Command                                                                                |
 | -------------- | -------------------------------------------------------------------------------------- |
 | Install deps   | `npm ci` (single root `package.json`; worktrees ship without `node_modules`)           |
-| Build          | `npm run build` (tsup → `dist/`, library + CLI entries)                                |
+| Build          | `npm run build` (tsup → `dist/`, library + CLI + reporter entries)                     |
 | Typecheck      | `npm run typecheck` (`tsc --noEmit`)                                                   |
-| Test           | `npm test` (vitest, `tests/**/*.test.ts`; ~80 tests)                                   |
+| Test           | `npm test` (vitest, `tests/**/*.test.ts`; ~480 tests)                                  |
 | Watch tests    | `npm run test:watch`                                                                   |
 | Precommit gate | `./.zerofactory/precommit.sh` (format → build → test; `install-hook` to wire into git) |
 | Docs site      | `npm run docs:dev` / `docs:build` / `docs:preview` (Astro/Starlight in `web/`)         |
@@ -37,13 +41,13 @@ ZeroVisual is a zero-API-key TypeScript npm package (`zerovisual`, ESM, node ≥
 Built to `dist/cli/index.js`, exposed as two npm bins (`zerovisual`, `zerovisual-optimize`) and mirrored by the bundled agent-skill scripts:
 
 ```
-zerovisual regression [--input ./test-results] [--output DIR] [--provider openai|anthropic|gemini|local|qwen|gemma|llama|mistral|deepseek] [--lowTokenMode] [--padding 32] [--json]
+zerovisual regression [--input ./test-results] [--output DIR|FILE.json] [--provider openai|anthropic|gemini|local|qwen|gemma|llama|mistral|deepseek] [--lowTokenMode] [--padding 32] [--json]
 zerovisual design-qa --url <url> [--penpot <svg|json>] [--designMd <path>] [--maxCrops 4] [--output DIR] [--provider ...] [--json]
 zerovisual optimize <file-or-dir> [--output PATH] [--provider anthropic] [--quality 80] [--json]
-zerovisual estimate --width <w> --height <h> [--provider anthropic] [--json]
+zerovisual estimate --width <w> --height <h> [--provider anthropic] [--lowTokenMode] [--json]
 ```
 
-Outputs: `triage-ready.json` (regression/reporter) and `design-qa-ready.json` (design-qa), both Zod-validated against `TriagePayloadSchema`; WebP artifacts under `<output>/artifacts/`.
+Outputs: `triage-ready.json` (regression/reporter) and `design-qa-ready.json` (design-qa), both Zod-validated against `TriagePayloadSchema`; WebP artifacts under `<output>/artifacts/`. Regression's `--output` also accepts an exact `.json` file path — the payload is written there and artifacts land under `<dirname>/artifacts/`.
 
 ## Where to read, by concern
 
@@ -57,7 +61,7 @@ Outputs: `triage-ready.json` (regression/reporter) and `design-qa-ready.json` (d
 
 ## Conventions agents should know
 
-- Public API = everything exported from `src/index.ts` (13 modules). Keep provider tile/token math in `src/core/provider-math.ts` (dependency-free, shared with the docs-site calculator) — never duplicate it.
+- Public API = everything exported from `src/index.ts` (15 modules). Keep provider tile/token math in `src/core/provider-math.ts` (dependency-free, shared with the docs-site calculator) — never duplicate it.
 - Provider defaults differ per command: `regression`/`design-qa` default to `openai`; `optimize`/`estimate` default to `anthropic`. Don't "unify" without checking intent.
 - The Zero-Token Law: passing tests and clean audits must produce zero work/tokens — reporter and CLI short-circuit before any image processing.
 - `web/` is a private sub-package excluded from the root Prettier scope and vitest gate; verify web changes with its own `npm --prefix web` scripts.
