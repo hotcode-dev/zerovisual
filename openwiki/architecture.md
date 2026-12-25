@@ -1,10 +1,12 @@
 ---
 type: 'Reference'
 title: 'Core Architecture'
+description: 'ZeroVisual core architecture: the deterministic zero-LLM pipeline — provider tile math, diff detection, image optimization, DOM context extraction, the 26-rule heuristic linter, design-token diffing, and the CLI/Playwright surfaces.'
+tags: [architecture, core, cli, playwright, provider-math, heuristic-linter]
 openwiki_generated: true
 verified:
-  - by: openwiki/0.6.0
-    at: 2026-11-25T04:42:05.705Z
+  - by: openwiki/0.9.0
+    at: 2026-12-25T22:38:30.023Z
 sources:
   - id: openwiki-source-5b54a58d1b51cd490b0e7162
     resource: repo://package.json
@@ -14,6 +16,8 @@ sources:
     resource: repo://src/cli/commands/regression.ts
   - id: openwiki-source-69f1465f9bd0baca2064728f
     resource: repo://src/cli/index.ts
+  - id: openwiki-source-eddba91d2d5c641379f3938c
+    resource: repo://src/cli/version.ts
   - id: openwiki-source-d3d638c0026b8fe6e9621201
     resource: repo://src/core/dom-extractor.ts
   - id: openwiki-source-456bd70f796d43364f64dac6
@@ -28,7 +32,7 @@ sources:
     resource: repo://src/reporter/fixture.ts
   - id: openwiki-source-a32c2dfada562f1cb536dd07
     resource: repo://src/reporter/playwright-reporter.ts
-generated: { by: 'hermes', at: '2026-11-25T04:42:05.705Z' }
+generated: { by: 'hermes', at: '2026-12-25T22:25:56.434Z' }
 ---
 
 # Core Architecture
@@ -64,13 +68,13 @@ ZeroVisual's core is a **deterministic, zero-LLM layer**: pixel diff analysis, p
 | deepseek  | 384×384   | 384        | 576          | —           | —              |
 | local     | 448×448   | 28         | 1            | —           | custom         |
 
-`getProviderDimensions(provider, lowTokenMode?, custom?)` resolves the tile max (local honors `customDimensions`; gemini/gemma halve in low-token mode), and `estimateVisionTokens` computes `(baseTokens ?? 0) + ceil(w/patch) * ceil(h/patch) * tokensPerPatch`. The module is intentionally dependency-free so the docs-site TokenCalculator can import it in the browser; it is re-exported through `image-optimizer.ts`.
+`getProviderDimensions(provider, lowTokenMode?, custom?)` resolves the tile max (local honors `customDimensions`; gemini/gemma halve in low-token mode), and `estimateVisionTokens` computes `(baseTokens ?? 0) + ceil(w/patch) * ceil(h/patch) * tokensPerPatch`. Both default to `DEFAULT_TARGET_PROVIDER` (`'anthropic'`) when no provider is passed, and the module also exports shared `fitToTile`/`percentSavings`/`savingsPct` helpers reused by the benchmark and CLI. The module is intentionally dependency-free so the docs-site TokenCalculator can import it in the browser; it is re-exported through `image-optimizer.ts`.
 
 ## Diff detection and image optimization
 
 `detectDiffBoundingBox(imageBuffer, { padding?, diffPixelMatcher? })` scans raw RGBA (via `sharp().ensureAlpha().raw()`) with a pluggable matcher — default flags red-diff (R≥190, G≤100, B≤120), magenta/rose, and high-saturation red-dominant pixels. It tracks min/max bounds, falls back to the full image when no diff pixels exist, applies clamped padding (default 32px), and returns the box plus `diffPixelCount`, `totalPixels`, and `diffPixelRatio` (capped at 1.0).
 
-`optimizeImageForProvider(buffer, { provider, lowTokenMode, customDimensions, cropBox, quality })` then: (1) crops to the clamped box if supplied, (2) resizes with `fit: 'inside'` and `withoutEnlargement: true` — **never upscales** — into the provider tile rectangle, (3) encodes WebP at quality 80 default, returning `dataUri`, `buffer`, final dimensions, and `tileDimensions`.
+`optimizeImageForProvider(buffer, { provider, lowTokenMode, customDimensions, cropBox, quality })` then: (1) crops to the clamped box if supplied, (2) resizes with `fit: 'inside'` and `withoutEnlargement: true` — **never upscales** — into the provider tile rectangle, (3) encodes WebP at quality (default 80; finite out-of-range or non-integer values are clamped into 1–100 before reaching sharp), returning `dataUri`, `buffer`, final dimensions, `provider`, and `tileDimensions`.
 
 ## DOM context extraction
 
@@ -98,15 +102,15 @@ Violations are waived when the rule or an alias appears in element/ancestor `dat
 
 Both execution surfaces wrap the same core and emit the same Zod-validated `TriagePayload`.
 
-- **CLI wiring** (`src/cli/index.ts`): a citty app whose root registers `regression`, `design-qa`, `optimize`, `estimate`. Both bins (`zerovisual`, `zerovisual-optimize`) point at `dist/cli/index.js`; when launched as `zerovisual-optimize`, `runMain` executes `optimizeCommand` directly, skipping the subcommand layer. Every command parses `--provider` through `TargetProviderSchema` and shares `--provider`/`--lowTokenMode`/`--json`; each also exposes a programmatic `run*Command` entry point used by tests and skills.
-- **`regression`**: recursively finds `*-diff.png`/`diff.png` under `--input` (default `./test-results`); empty result prints "Zero tokens consumed" and writes nothing. Per file: detect diff box → crop/resize to the provider tile grid → WebP under `<output>/artifacts/<testId>-<project>-diff.webp`, with optional `-actual`/`-expected` companions embedded. `testId` and `project` are inferred from the result-directory name (viewports of one test collapse into one `FailureEntry.viewports[]`). Because there is no live page, the artifact carries a synthesized placeholder `ariaSnapshot` and `computedStyles: { display: 'block' }`.
+- **CLI wiring** (`src/cli/index.ts`): a citty app whose root registers `regression`, `design-qa`, `optimize`, `estimate`. Both bins (`zerovisual`, `zerovisual-optimize`) point at `dist/cli/index.js`; when launched as `zerovisual-optimize`, `runMain` executes `optimizeCommand` directly, skipping the subcommand layer. Every command parses `--provider` through `TargetProviderSchema` and shares `--provider`/`--lowTokenMode`/`--json`; each also exposes a programmatic `run*Command` entry point used by tests and skills. `--version` is derived at runtime from `package.json` (`src/cli/version.ts`, read via `createRequire` so it never freezes a build-time value), and unrecognized `--option` tokens are warned on stderr before dispatch (`src/cli/unknown-args.ts`).
+- **`regression`**: recursively finds `*-diff.png`/`diff.png` under `--input` (default `./test-results`); empty result prints "Zero tokens consumed" and writes nothing. `--output` honors a dual contract: a path ending in `.json` that is not an existing directory is the exact payload file (parents created; WebP artifacts land under `<dirname>/artifacts/`), anything else — including an existing `*.json` directory — keeps directory semantics (`<dir>/triage-ready.json` + `<dir>/artifacts/`); the default stays `./test-results`. Per file: detect diff box → crop/resize to the provider tile grid → WebP under `<outputDir>/artifacts/<testId>-<project>-diff.webp`, with optional `-actual`/`-expected` companions embedded via the shared `collectCompanionImages` helper. `testId` and `project` are inferred from the result-directory name (viewports of one test collapse into one `FailureEntry.viewports[]`). Because there is no live page, the artifact carries a synthesized placeholder `ariaSnapshot` and `computedStyles: { display: 'block' }`.
 - **`design-qa`**: audits a required `--url` at two fixed viewports (Desktop 1440×900, Mobile 390×844). Loads `.impeccable/config.json`; when `designSystemEnabled`, auto-discovers DESIGN.md unless `--designMd` overrides; `--penpot` accepts an SVG or JSON token export. It launches its own headless Chromium unless a `browserInstance` is injected (the test seam); a self-launched browser is always closed in `finally`, an injected one never. Per viewport it runs `auditPageHeuristics` + `captureDomContext` + a 1-tile above-the-fold WebP, plus up to `maxCrops` clustered violation crops when violations carry boxes. Output: one `FailureEntry` (`testId: design-qa-<url-slug>`) with all violations in `designContext`, written to `design-qa-ready.json`.
-- **`optimize`**: file or directory input (.png/.jpg/.jpeg/.webp/.bmp), skips `.optimized.` names for idempotent re-runs, defaults to provider `anthropic` and quality 80; single-file + explicit `--output` writes to that exact path, everything else writes `<name>.optimized.webp` beside the input, reporting byte/token savings.
+- **`optimize`**: file or directory input (.png/.jpg/.jpeg/.webp/.bmp), skips `.optimized.` names for idempotent re-runs, defaults to provider `anthropic` and quality 80 (the CLI throws unless `--quality` is an integer 1–100; the shared library clamps instead); single-file + explicit `--output` writes to that exact path (`.webp` appended if missing), everything else writes `<name>.optimized.webp` beside the input, reporting byte/token savings.
 - **`estimate`**: pure synchronous calculator — validates `--width`/`--height` as positive integers, reports original vs tile-constrained token counts and savings percent, no I/O.
 
-**Playwright reporter** (`ZeroVisualReporter`): config parsed by `ZeroVisualConfigSchema`. `onTestEnd` enforces the **Zero-Token Law** — passing tests return immediately; failing tests without a `*-diff.png`/`diff.png` attachment are skipped (non-visual failures are out of scope). Per failure it runs the same crop/resize/WebP pipeline, merges real DOM context from an optional `zerovisual-context.json` attachment (silent placeholder fallback), groups failures across projects by `normalizeTestId(titlePath)` into single `FailureEntry` viewports, and in `onEnd` validates the whole payload before writing `triage-ready.json`. `getAggregatedFailures()` exposes the internal map for tests.
+**Playwright reporter** (`ZeroVisualReporter`, exported at the `zerovisual/reporter` subpath): config parsed by `ZeroVisualConfigSchema`. `onTestEnd` enforces the **Zero-Token Law** — passing tests resolve immediately; failing tests without a `*-diff.png`/`diff.png` attachment are skipped (non-visual failures are out of scope). Because Playwright does not await `onTestEnd`, each failure collection is tracked as a pending promise (rejections observed immediately, reported at finalization). Per failure it runs the same crop/resize/WebP pipeline through one shared provider-options binding, merges real DOM context from an optional `zerovisual-context.json` attachment (silent placeholder fallback), groups failures across projects by `normalizeTestId(titlePath)` into single `FailureEntry` viewports, and in `onEnd` awaits all pending collections (`Promise.allSettled`, warning per rejected collection) before validating the whole payload and writing `triage-ready.json`. `getAggregatedFailures()` exposes the internal map for tests.
 
-**Fixture** (`src/reporter/fixture.ts`): extends Playwright's `test` with an auto fixture that, after the test body, calls `captureDomContext` and attaches `zerovisual-context.json` only when the test failed or timed out and the page is still open. `attachZeroVisualContext(page, testInfo, targetLocatorOrSelector?)` is the explicit variant and returns `null` instead of throwing on capture errors. `expect` is re-exported so specs can switch from `@playwright/test` to `zerovisual` in one import. `isMobileViewport` comes from the project's `use.isMobile`.
+**Fixture** (`src/reporter/fixture.ts`): extends Playwright's `test` with an auto fixture that, after the test body, calls `captureDomContext` and attaches `zerovisual-context.json` only when the test failed or timed out and the page is still open. `attachZeroVisualContext(page, testInfo, targetSelector?)` is the explicit variant — selector string only, defaulting to `'body'` (the former Locator branch was unimplemented and removed) — and returns `null` instead of throwing on capture errors. `expect` is re-exported so specs can switch from `@playwright/test` to `zerovisual` in one import. `isMobileViewport` comes from the project's `use.isMobile`.
 
 ## End-to-end failure flow
 
