@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:fb04a2b2e67648f09de91d3ad03a8cf8c7948921c4016eec85072c8ece2e11d8",
+  "pageVersion": "sha256:9bf853a0ceccf0726eea75e332963997b668b87671fa4f6f27898eb439c2f87e",
   "claims": [
     {
       "id": "claim_20662bd1cc9d46b0a760bb49dca9451e",
@@ -22,11 +22,11 @@
     },
     {
       "id": "claim_88ea6dc9f95943cd80ad0814085a99e2",
-      "statement": "The regression command recursively discovers *-diff.png/diff.png files under the input dir, crops each to the detected diff bounding box with configurable padding (default 32px), resizes to the target provider's tile grid as WebP under the output artifacts dir, and groups all viewports of one inferred testId into a single FailureEntry before writing a zod-validated payload. Its --output honors a dual contract: a path ending in .json that is not an existing directory is the exact payload file (parent dirs created; WebP artifacts under <dirname>/artifacts/); anything else — including an existing *.json directory — keeps directory semantics (<dir>/triage-ready.json + <dir>/artifacts/); the default stays ./test-results, and an empty-diff run writes no file in either mode.",
+      "statement": "The regression command fails loudly before any scanning: a missing --input directory throws '[ZeroVisual] --input path does not exist: <dir>' and exits non-zero (a typo'd path or a CI job that never produced test artifacts can no longer silently exit 0). Otherwise it recursively discovers *-diff.png/diff.png files under the input dir, crops each to the detected diff bounding box with configurable padding (default 32px), resizes to the target provider's tile grid as WebP under the output artifacts dir, and groups all viewports of one inferred testId into a single FailureEntry before writing a zod-validated payload. An existing-but-empty input dir remains a genuine clean result: it prints 'No visual diff files (*-diff.png) found in <dir>. Zero tokens consumed.' and writes no file. Its --output honors a dual contract: a path ending in .json that is not an existing directory is the exact payload file (parent dirs created; WebP artifacts under <dirname>/artifacts/); anything else — including an existing *.json directory — keeps directory semantics (<dir>/triage-ready.json + <dir>/artifacts/); the default stays ./test-results.",
       "evidence": [
         {
-          "resource": "repo://src/cli/commands/regression.ts#L98-L144",
-          "version": "repo-lines-v1:sha256:a9194b5685fb520268df0eb77a74b1ec89e6112147092e71ffa7bcf6788f31d7:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjIyY2YwNzMyNTkyYzI0NzE0MWNiZTYxZWZhMTEwMTI2MTJmNWEzMTIyYjlhZjliYmFmNTJmNTcyNGQxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljN2NhYWJhOGFjN2M2OTkwY2I3ZDRkYWFlOTM2MDI4NTAzMzA5ZTgyODBhZjYxMjg1YWVlZjViYWY3ZmQ5ODYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTgwZTk2NGY4M2E0NzNmNDNkNDQzODQ2Mjk0OWQ2OGI1NjAwZmRhNzg3ZjE2Mzc0NWQwMGRlODljYmYzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZiMDAzZjBkZTYwODg3ZjRjZjBhYzg0YzRiNjQ3M2FlYjY3ZmYzMzQ2MDE1MjdkZTk4M2FjOGRiMjZhYzRmMWMifQ"
+          "resource": "repo://src/cli/commands/regression.ts#L98-L147",
+          "version": "repo-lines-v1:sha256:2d1e724d0e17c642c80aef899d429c6fbbd899f16b4b08644d63555c0fd5c0fd:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjIyY2YwNzMyNTkyYzI0NzE0MWNiZTYxZWZhMTEwMTI2MTJmNWEzMTIyYjlhZjliYmFmNTJmNTcyNGQxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljN2NhYWJhOGFjN2M2OTkwY2I3ZDRkYWFlOTM2MDI4NTAzMzA5ZTgyODBhZjYxMjg1YWVlZjViYWY3ZmQ5ODYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTgwZTk2NGY4M2E0NzNmNDNkNDQzODQ2Mjk0OWQ2OGI1NjAwZmRhNzg3ZjE2Mzc0NWQwMGRlODljYmYzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZiMDAzZjBkZTYwODg3ZjRjZjBhYzg0YzRiNjQ3M2FlYjY3ZmYzMzQ2MDE1MjdkZTk4M2FjOGRiMjZhYzRmMWMifQ"
         }
       ]
     },
@@ -35,14 +35,14 @@
       "statement": "The standalone regression CLI has no live page, so its viewport artifacts use a synthesized placeholder ariaSnapshot and computedStyles { display: 'block' } instead of real DOM context.",
       "evidence": [
         {
-          "resource": "repo://src/cli/commands/regression.ts#L184-L204",
+          "resource": "repo://src/cli/commands/regression.ts#L187-L207",
           "version": "repo-lines-v1:sha256:e30b897859f3c2eac7458f57171733eef4c8f82dc71eb80ac782ea8d094bd607:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJmMDNiMTIxZGE4Yzg5YzBjNzgwMGQxYWExYmRjYWUzNjUxZjI1YzU0OGJjYmZhMjlkMWU5ZWU4MjYzZmRkYmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkOWUxMjU0NjQyNTU3NmQzZGVhZThjOWI5ZGJmMTI4ZDVkNmRkYWY1ZDdmZTg1NzkzNDkyN2RlZmZhM2I5ZGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFlMGQzN2VkZTkxMzYyM2Q0ZjA5OGNjYTgyMjMxY2I4N2NlNGY2OTgxM2FmMzI1YTUzNmNiNzE4N2FmNmRlZjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ0ODE1ZDNkZjQ1ZmY4ZGJiN2IyODZkN2RmOTYxOWVlMjc1YTNmMTdjODUwYjllY2FhNDdiNTNhNWRkYzc3MzkifQ"
         }
       ]
     },
     {
       "id": "claim_db843f799bc2486db0ec6c872f3ab5f1",
-      "statement": "The design-qa command audits a required --url at two fixed viewports (Desktop 1440x900, Mobile 390x844), optionally diffs against DESIGN.md and Penpot tokens, and writes a single-FailureEntry design-qa-ready.json with all heuristic violations aggregated in designContext.",
+      "statement": "The design-qa command audits a required --url at two fixed viewports (Desktop 1440x900, Mobile 390x844), optionally diffs against DESIGN.md and Penpot tokens, and writes a single-FailureEntry design-qa-ready.json with all heuristic violations aggregated in designContext. A total navigation failure — the URL still will not load after both the 'load' and 'domcontentloaded' attempts — throws '[ZeroVisual] design-qa: failed to navigate to <url> (<reason>) — audit aborted' and exits non-zero: no design-qa-ready.json is written and a false-green audit can no longer pass CI gates (previously it only warned and continued).",
       "evidence": [
         {
           "resource": "repo://src/cli/commands/design-qa.ts#L220-L238",
@@ -51,6 +51,10 @@
         {
           "resource": "repo://src/cli/commands/design-qa.ts#L42-L59",
           "version": "repo-lines-v1:sha256:db09a3cf52e3672cdeba1c8289257d49f70de20cf329adb1d5c0e57ce2308bfe:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiNzg5OGMwM2Y4YWVmNzJhZmJiMzQ4ODEwYjAwNzllYmI3OWY4ZjgxNTkyZDcxNmE1NDMzYzhkNjdhNTQxNWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxYmU1YTM1ZmUyZGM4OWRkNDIxNjg3Y2VhMGZhMTk2ZTQ0N2QxOTExYWUyZTQ3NTIzODkxNTVhNjJlOGE4MmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdiYWVkMmMwNGYzNjc4YmNmOTRkZWM1YjRkZGYzYTliZTBmODE3Y2FiNWI0NzBkNzgyOWVjZGYyMDhmNzViYjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdkZTY2OWUyYWQ4NGEzYjMyMmU4M2Q3NzRhMDhkMTRiNWNhMTJlZjBlYTY0MDQzMTBiNzkyN2RkNDFjNjZiZWQifQ"
+        },
+        {
+          "resource": "repo://src/cli/commands/design-qa.ts#L95-L102",
+          "version": "repo-lines-v1:sha256:3f81db040f577470bd5919959d070285a3f0926ed2e4042fafd1a2c6c685b9a3:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjlhN2U2NTA0NzRhZWY0ZTlmODUwMjQwZjkzODMzOTA3M2IxZGM5NDE1ODY5MjQ2YzlhYzk2ZDc4N2RkNjRkMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTZiMDQ0OTE0Njk3MjJlODM2M2E5NGU0MDQ0NTM4ZTAxM2EyYTIxN2UzNmIxZTU2OGJhNjBhY2I3YjRjOGYyZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGZlMDEyZDFmNTE4NDI0ZjYwZTU0ZGRjMDNiMTA3Y2EwNzE1YjQ1MDYxMzhmYjAyNjBiNjA1YzQwMjU3OWFjOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2Q2MTFiNTcxZDZjZWI0ZGU0MjI1ZTM4MWU4OWNkZGU0N2YxYmRiOWRhZTMyOWM2NjJlOGFmZmU1MDhjOGRmYSJ9"
         }
       ]
     },
@@ -113,7 +117,7 @@
       "statement": "All TriagePayload objects are validated via TriagePayloadSchema.parse() before being written to disk, ensuring schema compliance at every exit point (CLI regression, reporter onEnd, design-qa command).",
       "evidence": [
         {
-          "resource": "repo://src/cli/commands/regression.ts#L227-L227",
+          "resource": "repo://src/cli/commands/regression.ts#L230-L230",
           "version": "repo-lines-v1:sha256:ba94c4ff083d4daa0b7d6c077a697676977a3fe3337e7660a29f4f08bcce0222:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmE5NGM0ZmYwODNkNGRhYTBiN2Q2YzA3N2E2OTc2NzY5NzdhM2ZlMzMzN2U3NjYwYTI5ZjRmMDhiY2NlMDIyMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmE5NGM0ZmYwODNkNGRhYTBiN2Q2YzA3N2E2OTc2NzY5NzdhM2ZlMzMzN2U3NjYwYTI5ZjRmMDhiY2NlMDIyMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjUwMzJiNWY3MWNjYWNmMTA4YTg4YmQxYTIwNDcyMTU0MTNiMGY1YjBlNWJiMjM2ZWFmOWFmM2ZhMTc4YTAwZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTQxYWZlODgyNjEzM2YyZjA1MGQ2MjFkZDNhMjNkYWFhYTZiMjZhNTNhYjg0NmI4ZTBlNWUzMWMzM2FmN2Q5NyJ9"
         },
         {
@@ -157,6 +161,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-25T22:38:30.023Z"
+    "at": "2026-12-26T22:22:05.226Z"
   }
 }
