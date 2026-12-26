@@ -98,7 +98,7 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
         try {
           await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 15000 });
         } catch (e: any) {
-          console.warn(`[ZeroVisual] Navigation warning for ${vp.name}: ${e?.message ?? e}`);
+          throw new Error(`[ZeroVisual] design-qa: failed to navigate to ${url} (${e?.message ?? e}) — audit aborted`);
         }
       }
 

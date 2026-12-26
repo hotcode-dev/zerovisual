@@ -100,6 +100,9 @@ function isExistingDirectory(p: string): boolean {
  */
 export async function runRegressionCommand(options: RegressionOptions = {}): Promise<TriagePayload> {
   const inputDir = path.resolve(process.cwd(), options.inputDir ?? './test-results');
+  if (!fs.existsSync(inputDir)) {
+    throw new Error(`[ZeroVisual] --input path does not exist: ${inputDir}`);
+  }
   const resolvedOutput = path.resolve(process.cwd(), options.outputDir ?? inputDir);
 
   // Dual --output contract (mirrors optimize.ts): a path ending in `.json` that is
