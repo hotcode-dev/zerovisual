@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import sharp from 'sharp';
 import { makePng } from '../helpers/make-png.js';
 import { removeIfExists } from '../helpers/tmp-dir.js';
@@ -25,6 +25,7 @@ describe('ZeroVisual CLI Commands Integration', () => {
       const emptyDir = path.join(cliOutputDir, 'empty-results');
       fs.mkdirSync(emptyDir, { recursive: true });
 
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
       const payload = await runRegressionCommand({
         inputDir: emptyDir,
         outputDir: cliOutputDir,
@@ -35,6 +36,27 @@ describe('ZeroVisual CLI Commands Integration', () => {
       expect(payload.mode).toBe('regression');
       expect(payload.failures).toHaveLength(0);
       expect(payload.tileDimensions).toEqual({ maxWidth: 384, maxHeight: 384 });
+      // Existing-but-empty dir is a genuine clean result: keeps the current message, exits 0.
+      expect(logSpy).toHaveBeenCalledWith(
+        `[ZeroVisual] No visual diff files (*-diff.png) found in ${emptyDir}. Zero tokens consumed.`
+      );
+      logSpy.mockRestore();
+    });
+
+    it('should throw a loud error when the --input directory does not exist (fail loudly, no false-green)', async () => {
+      const missingDir = path.join(cliOutputDir, 'does-not-exist');
+
+      await expect(
+        runRegressionCommand({
+          inputDir: missingDir,
+          outputDir: cliOutputDir,
+          provider: 'openai'
+        })
+      ).rejects.toThrow(`[ZeroVisual] --input path does not exist: ${missingDir}`);
+
+      // No payload file and no artifacts dir are written on the failure path.
+      expect(fs.existsSync(path.join(cliOutputDir, 'triage-ready.json'))).toBe(false);
+      expect(fs.existsSync(path.join(cliOutputDir, 'artifacts'))).toBe(false);
     });
 
     it('should find diffs, crop them, downscale them, and produce valid triage-ready.json', async () => {
@@ -259,6 +281,40 @@ describe('ZeroVisual CLI Commands Integration', () => {
       expect(fs.existsSync(vpCrops![0]!.imagePath)).toBe(true);
       expect(audit.designContext?.heuristicViolations[0]?.suggestedCommand).toBeDefined();
       expect(audit.designContext?.heuristicViolations[0]?.cropImagePath).toBeDefined();
+    });
+
+    it('should abort loudly when navigation fails after both goto attempts (unreachable URL, no false-green)', async () => {
+      let gotoAttempts = 0;
+      const mockPage = {
+        goto: async () => {
+          gotoAttempts++;
+          throw new Error('net::ERR_CONNECTION_REFUSED');
+        },
+        close: async () => {}
+      };
+      const mockBrowser = {
+        newPage: async () => mockPage,
+        close: async () => {}
+      };
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      await expect(
+        runDesignQaCommand({
+          url: 'http://localhost:1',
+          outputDir: cliOutputDir,
+          provider: 'openai',
+          browserInstance: mockBrowser as any
+        })
+      ).rejects.toThrow(
+        '[ZeroVisual] design-qa: failed to navigate to http://localhost:1 (net::ERR_CONNECTION_REFUSED) — audit aborted'
+      );
+
+      // Both the `load` and the `domcontentloaded` fallback were attempted before aborting.
+      expect(gotoAttempts).toBe(2);
+      // No payload file and no success JSON: the audit aborted before any output.
+      expect(fs.existsSync(path.join(cliOutputDir, 'design-qa-ready.json'))).toBe(false);
+      expect(logSpy).not.toHaveBeenCalled();
+      logSpy.mockRestore();
     });
   });
 });

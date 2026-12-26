@@ -62,6 +62,10 @@ npx zerovisual regression [options]
 | `--padding` | | `number` | `32` | Context padding in pixels around the diff bounding box. |
 | `--json` | | `boolean` | `false` | Output concise JSON triage summary (with WebP file paths) to stdout. |
 
+### Exit behavior
+
+`zerovisual regression` exits non-zero (printing `[ZeroVisual] --input path does not exist: <dir>` to stderr) when the `--input` directory does not exist — e.g. a typo'd path or a CI job that never produced test artifacts. This is an intentional breaking change: a pipeline that ran `zerovisual regression` without ever creating the input directory (for example, all-green runs where Playwright wrote no `test-results/`) now fails loudly instead of silently exiting 0. An existing-but-empty input directory remains a genuine clean result: it prints `No visual diff files (*-diff.png) found in <dir>. Zero tokens consumed.` and exits 0.
+
 ---
 
 ## 3. CLI: `zerovisual design-qa`
@@ -84,6 +88,10 @@ npx zerovisual design-qa [options]
 | `--provider` | `-p` | `string` | `'openai'` | Target vision provider (`openai`, `anthropic`, `gemini`, `gemma`, `qwen`, `llama`, `mistral`, `deepseek`, `local`). |
 | `--lowTokenMode` | | `boolean` | `false` | Enable aggressive low-token downscaling for design screenshots. |
 | `--json` | | `boolean` | `false` | Output concise JSON audit summary (including `suggestedImpeccableCommands`, `violationCrops`, and `designMdDeltas`) to stdout. |
+
+### Exit behavior
+
+`zerovisual design-qa` exits non-zero (printing `[ZeroVisual] design-qa: failed to navigate to <url> (<reason>) — audit aborted` to stderr) when the target URL cannot be loaded after both the `load` and `domcontentloaded` navigation attempts — e.g. a typo'd `--url` or a dev server that is not running. In that case no `design-qa-ready.json` payload is written and no `"status": "success"` JSON is emitted, so a false-green audit can no longer pass CI gates. The `domcontentloaded` fallback is still tried first for slow pages; only a total navigation failure aborts the audit.
 
 ---
 
