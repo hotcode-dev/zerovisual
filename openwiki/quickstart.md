@@ -6,17 +6,21 @@ tags: [quickstart, cli, commands, conventions, routing]
 openwiki_generated: true
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-25T22:38:30.023Z
+    at: 2026-12-26T22:22:05.226Z
 sources:
   - id: openwiki-source-5b54a58d1b51cd490b0e7162
     resource: repo://package.json
+  - id: openwiki-source-c9b68c1ec65785fb8f874561
+    resource: repo://src/cli/commands/design-qa.ts
+  - id: openwiki-source-0181d768c7efe6c172eaed40
+    resource: repo://src/cli/commands/regression.ts
   - id: openwiki-source-69f1465f9bd0baca2064728f
     resource: repo://src/cli/index.ts
   - id: openwiki-source-eddba91d2d5c641379f3938c
     resource: repo://src/cli/version.ts
   - id: openwiki-source-d1fbef09192ffbab6eff0bc2
     resource: repo://src/index.ts
-generated: { by: 'hermes', at: '2026-12-25T22:25:56.434Z' }
+generated: { by: 'hermes', at: '2026-12-26T22:22:05.226Z' }
 ---
 
 # Quickstart & Task Routing
@@ -47,7 +51,7 @@ zerovisual optimize <file-or-dir> [--output PATH] [--provider anthropic] [--qual
 zerovisual estimate --width <w> --height <h> [--provider anthropic] [--lowTokenMode] [--json]
 ```
 
-Outputs: `triage-ready.json` (regression/reporter) and `design-qa-ready.json` (design-qa), both Zod-validated against `TriagePayloadSchema`; WebP artifacts under `<output>/artifacts/`. Regression's `--output` also accepts an exact `.json` file path — the payload is written there and artifacts land under `<dirname>/artifacts/`.
+Outputs: `triage-ready.json` (regression/reporter) and `design-qa-ready.json` (design-qa), both Zod-validated against `TriagePayloadSchema`; WebP artifacts under `<output>/artifacts/`. Regression's `--output` also accepts an exact `.json` file path — the payload is written there and artifacts land under `<dirname>/artifacts/`. Since #107, `regression` and `design-qa` fail loudly (non-zero exit) when they cannot run — a missing `--input` directory or an unreachable `--url` — instead of silently reporting success; an existing-but-empty input dir remains a genuine clean zero-token result, so CI can no longer get a false green from a check that never ran.
 
 ## Where to read, by concern
 

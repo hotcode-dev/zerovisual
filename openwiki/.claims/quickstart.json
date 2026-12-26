@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:1190a19acafd2d4661462f4778b47ffcb35064f3f82a5bb0fa2f08500f0903f1",
+  "pageVersion": "sha256:039222549d860766231989a13f16df583f0c9f150055bd4999f0f3075695a579",
   "claims": [
     {
       "id": "claim_c9f88002e9444c26b910f96b2000757c",
-      "statement": "ZeroVisual is an ESM TypeScript npm package (zerovisual v0.2.5, node >= 20) whose published surface is dist/ plus the skills/ directory, with package exports for the root entry, the ./reporter subpath, and ./package.json; the public API is everything re-exported from src/index.ts (15 core/reporter/cli modules), and the CLI --version string is derived from package.json at runtime (src/cli/version.ts).",
+      "statement": "ZeroVisual is an ESM TypeScript npm package (zerovisual, node >= 20) whose published surface is dist/ plus the skills/ directory, with package exports for the root entry, the ./reporter subpath, and ./package.json; the public API is everything re-exported from src/index.ts (15 core/reporter/cli modules), and the CLI --version string is derived from package.json at runtime (src/cli/version.ts) so it never freezes a build-time value.",
       "evidence": [
         {
           "resource": "repo://package.json#L1-L30",
-          "version": "repo-lines-v1:sha256:8e0b0f94a89929677eabb6ccf73a54758ad1f018579c1f7a7a38112c3d7d18fc:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2ZmIwOGZkYTFhY2I5NTdiNjExNmJkMzc4MTFhMWZlNDFhMDE2MTFjMDYzMWVkYmY3ODZkNjg4OWEyN2E1NWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk2NGQ4YzA3MzQyOTg5MzEwMTU3NmQ4OGQ5OTEyN2U4OWQ2ODkxZDNiMTdlODlkZjAyZWM5YWU3MDcwNWQ4YmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxZmQ0MjQ0YjkxYTEyYTgzNWU1MjE1YmMxM2NlZGQyNTc5OThmNDU5ZTBiMGFjZWVhMGE0NjJlMGUzYTFlMDIifQ"
+          "version": "repo-lines-v1:sha256:df3991e77276a61046deedb031e23502c1b2619a057984a48b8a03f092d04877:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2ZmIwOGZkYTFhY2I5NTdiNjExNmJkMzc4MTFhMWZlNDFhMDE2MTFjMDYzMWVkYmY3ODZkNjg4OWEyN2E1NWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk2NGQ4YzA3MzQyOTg5MzEwMTU3NmQ4OGQ5OTEyN2U4OWQ2ODkxZDNiMTdlODlkZjAyZWM5YWU3MDcwNWQ4YmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxZmQ0MjQ0YjkxYTEyYTgzNWU1MjE1YmMxM2NlZGQyNTc5OThmNDU5ZTBiMGFjZWVhMGE0NjJlMGUzYTFlMDIifQ"
         },
         {
           "resource": "repo://src/cli/version.ts#L1-L21",
@@ -43,10 +43,24 @@
           "version": "repo-lines-v1:sha256:c16b5d1f152884580da832e8932d73cecba1a0358feb54a4337dc0d853de43c4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0ODMzZDU5NDljMDNhNDBjYTk1MjQ5MTYxMGE2NjU5NjQ0YjNhYTQ2NjM2MmY3OTkwMjBkYmYxOTgxNTQ3ZGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkNWNkMmZiNGYzZGY4ODQ1MTUyNTViMzk1MjNmMmY4YjU0NzJiZWVhOWY1NjZmZmNhMjA0ZGI4MDI1NjEwNDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3NTEzYmQxZGJjMjNmN2FiMzdlNTc1YmI5MjM0ODQ0NTYzM2RlMWYzNzAxOTU5ZmEyYzJjMWRiNmVjOTc1NzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlkMWJjMjBhNDI0YzIzNmMzNjdiY2JhNzVlYTZhOGJkYzRhOGZjYjc3MWVkNDU1MThmYTc5NDZlY2QzY2E4NDMifQ"
         }
       ]
+    },
+    {
+      "id": "claim_1f8ace915a564521961b02a82e5b46f5",
+      "statement": "Since #107, regression and design-qa fail loudly when they cannot run instead of silently reporting success: regression exits non-zero with '[ZeroVisual] --input path does not exist: <dir>' when the --input directory is missing, and design-qa exits non-zero with '[ZeroVisual] design-qa: failed to navigate to <url> (<reason>) — audit aborted' when the --url is unreachable after both the load and domcontentloaded navigation attempts; an existing-but-empty input dir remains a genuine clean zero-token result, so CI can no longer get a false green from a check that never ran.",
+      "evidence": [
+        {
+          "resource": "repo://src/cli/commands/design-qa.ts#L95-L102",
+          "version": "repo-lines-v1:sha256:3f81db040f577470bd5919959d070285a3f0926ed2e4042fafd1a2c6c685b9a3:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjlhN2U2NTA0NzRhZWY0ZTlmODUwMjQwZjkzODMzOTA3M2IxZGM5NDE1ODY5MjQ2YzlhYzk2ZDc4N2RkNjRkMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTZiMDQ0OTE0Njk3MjJlODM2M2E5NGU0MDQ0NTM4ZTAxM2EyYTIxN2UzNmIxZTU2OGJhNjBhY2I3YjRjOGYyZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGZlMDEyZDFmNTE4NDI0ZjYwZTU0ZGRjMDNiMTA3Y2EwNzE1YjQ1MDYxMzhmYjAyNjBiNjA1YzQwMjU3OWFjOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2Q2MTFiNTcxZDZjZWI0ZGU0MjI1ZTM4MWU4OWNkZGU0N2YxYmRiOWRhZTMyOWM2NjJlOGFmZmU1MDhjOGRmYSJ9"
+        },
+        {
+          "resource": "repo://src/cli/commands/regression.ts#L103-L105",
+          "version": "repo-lines-v1:sha256:d3babffec3d1b544e08e0ffd12e07a9070128243a3c07787596ee6406e26b7ca:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWVkMzQ4M2JlMGIwODFmNzAwZWFkYzE0MDhlYWJlNzVmN2YyMDE1YWUxYWJhYzFiOTdmNGU2ZmQ3OGZkYjM3NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjdlNTc4OGQ1ZDlkNzNkMjRhODFkYmMwYTVhNzRiZmE4MmM5YzNiM2FmOTllNTJhZjc5NmU5MGI0NjhhOGEzZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2UyYWQ4OWQwODNiYmMwMmQ2NzJlNmM3ZDVmODRhNGI2Yzc0ZGZkNjNkOGEyYjQwZGNlODM3Y2I4NzgxMjBjNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGE5MjJmMGNkOTg1M2NjZGNkNzZmMzY4ZmUwYzc4ODk3ZDI0MWJjMDkzNzQ3ZWFkMTk1Njg3ZTQ1YzNiNjNhZiJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-25T22:38:30.023Z"
+    "at": "2026-12-26T22:22:05.226Z"
   }
 }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:08ea642f8bf23912c9ed58cedd55a7f442538b114c83f381ceed4f4a8f640496",
+  "pageVersion": "sha256:961d3a824a0fded73aa18a31d8af0b85dbc3aec57a7db7a84bbc93404469a4b5",
   "claims": [
     {
       "id": "claim_d6760781840549b592b2a08903c2de6e",
@@ -14,7 +14,7 @@
     },
     {
       "id": "claim_a48bd7f7a53048daa663e0eb255fff70",
-      "statement": "The Vitest suite runs tests/**/*.test.ts in the node environment with globals, importing modules directly from ../../src/ so unit tests exercise the source tree rather than the built dist; shared fixtures live in tests/helpers/ (read-repo-file, make-png, tmp-dir, css-rule-body, extract-function-source), unit tests pair core-module specs with drift guards pinning docs/README/package surfaces against the code, and integration tests drive runRegressionCommand, runDesignQaCommand, and runEstimateCommand plus ZeroVisualReporter aggregation against TriagePayloadSchema. vitest.config.ts passes the root tsconfig.json verbatim as esbuild.tsconfigRaw so web/ files transform without per-file tsconfig resolution.",
+      "statement": "The Vitest suite runs tests/**/*.test.ts in the node environment with globals, importing modules directly from ../../src/ so unit tests exercise the source tree rather than the built dist; shared fixtures live in tests/helpers/ (read-repo-file, make-png, tmp-dir, css-rule-body, extract-function-source), unit tests pair core-module specs with drift guards pinning docs/README/package surfaces against the code, and integration tests drive runRegressionCommand, runDesignQaCommand, and runEstimateCommand plus ZeroVisualReporter aggregation against TriagePayloadSchema — including the fail-loud guards of #107: regression rejects with '[ZeroVisual] --input path does not exist: <dir>' when the input dir is missing (writing no payload or artifacts), and design-qa rejects with '[ZeroVisual] design-qa: failed to navigate to <url> (<reason>) — audit aborted' after both goto attempts on an unreachable URL. vitest.config.ts passes the root tsconfig.json verbatim as esbuild.tsconfigRaw so web/ files transform without per-file tsconfig resolution.",
       "evidence": [
         {
           "resource": "repo://tests/helpers/read-repo-file.ts",
@@ -22,7 +22,7 @@
         },
         {
           "resource": "repo://tests/integration/cli-commands.test.ts",
-          "version": "repo-file-v1:sha256:f2ad4bb9f73c4992d2dacdd2b5592af27cd2d32a6c852baa2187557aab5a6246"
+          "version": "repo-file-v1:sha256:0f085ade2040b2f4f54d602a21198254c46c19bcf290901cb4d47997702e2f0d"
         },
         {
           "resource": "repo://tests/integration/reporter-aggregation.test.ts",
@@ -91,6 +91,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-25T22:38:30.023Z"
+    "at": "2026-12-26T22:22:05.226Z"
   }
 }
