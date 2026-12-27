@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:9bf853a0ceccf0726eea75e332963997b668b87671fa4f6f27898eb439c2f87e",
+  "pageVersion": "sha256:fb841d489be01dff968080c73f18ae0a230f09364e91d7c1e95db7b87a122c68",
   "claims": [
     {
       "id": "claim_20662bd1cc9d46b0a760bb49dca9451e",
@@ -42,19 +42,19 @@
     },
     {
       "id": "claim_db843f799bc2486db0ec6c872f3ab5f1",
-      "statement": "The design-qa command audits a required --url at two fixed viewports (Desktop 1440x900, Mobile 390x844), optionally diffs against DESIGN.md and Penpot tokens, and writes a single-FailureEntry design-qa-ready.json with all heuristic violations aggregated in designContext. A total navigation failure — the URL still will not load after both the 'load' and 'domcontentloaded' attempts — throws '[ZeroVisual] design-qa: failed to navigate to <url> (<reason>) — audit aborted' and exits non-zero: no design-qa-ready.json is written and a false-green audit can no longer pass CI gates (previously it only warned and continued).",
+      "statement": "The design-qa command audits a required --url at two fixed viewports (Desktop 1440x900, Mobile 390x844), optionally diffs against DESIGN.md and Penpot tokens, and writes a single-FailureEntry design-qa-ready.json with all heuristic violations aggregated in designContext. It fails loudly before any audit work in two cases: a total navigation failure — the URL still will not load after both the 'load' and 'domcontentloaded' attempts — throws '[ZeroVisual] design-qa: failed to navigate to <url> (<reason>) — audit aborted'; and an explicitly passed --penpot or --designMd file that does not exist throws '[ZeroVisual] --penpot path does not exist: <path>' (or the --designMd variant), guarded before any mkdir or browser launch (since #109, mirroring the regression --input contract). In both cases no design-qa-ready.json is written and no artifacts are created, so a false-green or false-clean audit can no longer pass CI gates (previously both only warned/continued or silently skipped). Omitting --designMd is unchanged: DESIGN.md is auto-discovered and when no candidate exists the drift check is skipped and the audit exits 0.",
       "evidence": [
         {
-          "resource": "repo://src/cli/commands/design-qa.ts#L220-L238",
+          "resource": "repo://src/cli/commands/design-qa.ts#L112-L120",
+          "version": "repo-lines-v1:sha256:961b6e9b8eb9d8f1f03256df7467a90225c02ecbf8e0889073f59edddcf58aad:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjlhN2U2NTA0NzRhZWY0ZTlmODUwMjQwZjkzODMzOTA3M2IxZGM5NDE1ODY5MjQ2YzlhYzk2ZDc4N2RkNjRkMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWI2MmY2MGQ4NTkwYTU3OWNmNDZmOGQ2NzM3OGM0YzU3MmI5NjJjZWNjZGI5MGM3YTVmN2I0MmI5NjA3ODJhNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGZlMDEyZDFmNTE4NDI0ZjYwZTU0ZGRjMDNiMTA3Y2EwNzE1YjQ1MDYxMzhmYjAyNjBiNjA1YzQwMjU3OWFjOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDY5YTI0MmEwOGZhYmJlMDczOWNkMmRjNWFmN2UxN2Q2ODBkOTQyOTNhMzk3N2ZlNWI1ZmY2NTlkMDQ0ZWYwNyJ9"
+        },
+        {
+          "resource": "repo://src/cli/commands/design-qa.ts#L237-L255",
           "version": "repo-lines-v1:sha256:b0bd3593f2a860c49e755135dadd56046ce0d9a6d767779bd8fac574921ecec5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQwOGNhMGVjNGVjYTEwZjhkOWZlY2MxM2NmOWU1ODZlNzU3Yzg5MTQ2ZjMxM2QwYWFiMDExNzJmNjc2NjUzNjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiNTRlZjk3ODQ4ODVlZTlhNTg0MzJjMzI0MGYyYTc0MDBlNTExYzhjYzVmNzNiYTg3ZWE2MDBjZjhiN2JkYTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRhMTY5ODQzYzk4ZWM2MjJlYjI2OWIzYThjMzM5M2NlZjM3NDdmMThiNjA3YmI1OWQwZGIzMzE2MTYzNzliOGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhjYTU4MmEzZDM1OThiMzE0YjY4OTcyMGE2YjgyMjI2NjVlZjFlOTFkYTdkYjBkZTQxZWE2NTBjOTY1ZTkwMzAifQ"
         },
         {
-          "resource": "repo://src/cli/commands/design-qa.ts#L42-L59",
-          "version": "repo-lines-v1:sha256:db09a3cf52e3672cdeba1c8289257d49f70de20cf329adb1d5c0e57ce2308bfe:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiNzg5OGMwM2Y4YWVmNzJhZmJiMzQ4ODEwYjAwNzllYmI3OWY4ZjgxNTkyZDcxNmE1NDMzYzhkNjdhNTQxNWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxYmU1YTM1ZmUyZGM4OWRkNDIxNjg3Y2VhMGZhMTk2ZTQ0N2QxOTExYWUyZTQ3NTIzODkxNTVhNjJlOGE4MmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdiYWVkMmMwNGYzNjc4YmNmOTRkZWM1YjRkZGYzYTliZTBmODE3Y2FiNWI0NzBkNzgyOWVjZGYyMDhmNzViYjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdkZTY2OWUyYWQ4NGEzYjMyMmU4M2Q3NzRhMDhkMTRiNWNhMTJlZjBlYTY0MDQzMTBiNzkyN2RkNDFjNjZiZWQifQ"
-        },
-        {
-          "resource": "repo://src/cli/commands/design-qa.ts#L95-L102",
-          "version": "repo-lines-v1:sha256:3f81db040f577470bd5919959d070285a3f0926ed2e4042fafd1a2c6c685b9a3:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjlhN2U2NTA0NzRhZWY0ZTlmODUwMjQwZjkzODMzOTA3M2IxZGM5NDE1ODY5MjQ2YzlhYzk2ZDc4N2RkNjRkMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTZiMDQ0OTE0Njk3MjJlODM2M2E5NGU0MDQ0NTM4ZTAxM2EyYTIxN2UzNmIxZTU2OGJhNjBhY2I3YjRjOGYyZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGZlMDEyZDFmNTE4NDI0ZjYwZTU0ZGRjMDNiMTA3Y2EwNzE1YjQ1MDYxMzhmYjAyNjBiNjA1YzQwMjU3OWFjOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2Q2MTFiNTcxZDZjZWI0ZGU0MjI1ZTM4MWU4OWNkZGU0N2YxYmRiOWRhZTMyOWM2NjJlOGFmZmU1MDhjOGRmYSJ9"
+          "resource": "repo://src/cli/commands/design-qa.ts#L47-L68",
+          "version": "repo-lines-v1:sha256:0065d8d62fab2dcc41e530e9830f1468cdc4a70ad7560705cb8c04d0de69404f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4YTQ0ZmZiMDVlODU4NjI2OWY1ZWFlNGQ3NGNhMjk3YjA1OGRmZGY4NTUzMjFhNzkzMTcwODZjNDA0M2M1NjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImViZmMyZTk3ZDZkOWM0MzIyMThmMzcxYTgxODc4ZTQxODZhNGEyZWQ2ZTkyMzhlZjhiZDZiNTEzMmNiMjhiNGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgzMjIyNjNlZDZiNGZjZjRhN2UzMjIxYzhkMWNiNzUwMDUzOWFkMjNkMDJlMjNiNTkwZDE4ZjJkMWI4NmJjMTYifQ"
         }
       ]
     },
@@ -161,6 +161,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-26T22:22:05.226Z"
+    "at": "2026-12-27T22:21:58.819Z"
   }
 }

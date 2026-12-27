@@ -6,7 +6,7 @@ tags: [quickstart, cli, commands, conventions, routing]
 openwiki_generated: true
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T22:22:05.226Z
+    at: 2026-12-27T22:21:58.819Z
 sources:
   - id: openwiki-source-5b54a58d1b51cd490b0e7162
     resource: repo://package.json
@@ -20,7 +20,7 @@ sources:
     resource: repo://src/cli/version.ts
   - id: openwiki-source-d1fbef09192ffbab6eff0bc2
     resource: repo://src/index.ts
-generated: { by: 'hermes', at: '2026-12-26T22:22:05.226Z' }
+generated: { by: 'hermes', at: '2026-12-27T22:21:58.819Z' }
 ---
 
 # Quickstart & Task Routing
@@ -51,7 +51,7 @@ zerovisual optimize <file-or-dir> [--output PATH] [--provider anthropic] [--qual
 zerovisual estimate --width <w> --height <h> [--provider anthropic] [--lowTokenMode] [--json]
 ```
 
-Outputs: `triage-ready.json` (regression/reporter) and `design-qa-ready.json` (design-qa), both Zod-validated against `TriagePayloadSchema`; WebP artifacts under `<output>/artifacts/`. Regression's `--output` also accepts an exact `.json` file path — the payload is written there and artifacts land under `<dirname>/artifacts/`. Since #107, `regression` and `design-qa` fail loudly (non-zero exit) when they cannot run — a missing `--input` directory or an unreachable `--url` — instead of silently reporting success; an existing-but-empty input dir remains a genuine clean zero-token result, so CI can no longer get a false green from a check that never ran.
+Outputs: `triage-ready.json` (regression/reporter) and `design-qa-ready.json` (design-qa), both Zod-validated against `TriagePayloadSchema`; WebP artifacts under `<output>/artifacts/`. Regression's `--output` also accepts an exact `.json` file path — the payload is written there and artifacts land under `<dirname>/artifacts/`. Since #107/#109, `regression` and `design-qa` fail loudly (non-zero exit) when they cannot run — a missing `--input` directory, an unreachable `--url`, or a missing explicit `--penpot`/`--designMd` file — instead of silently reporting success; an existing-but-empty input dir and an omitted `--designMd` (no DESIGN.md candidate → drift check skipped) remain genuine clean results, so CI can no longer get a false green or false-clean audit from a check that never ran.
 
 ## Where to read, by concern
 

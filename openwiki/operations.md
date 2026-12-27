@@ -6,7 +6,7 @@ tags: [operations, testing, benchmark, docs-site, skills, ci]
 openwiki_generated: true
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T22:22:05.226Z
+    at: 2026-12-27T22:21:58.819Z
 sources:
   - id: openwiki-source-9ab161c6e9774cf771b19ced
     resource: repo://.zerofactory/precommit.sh
@@ -36,7 +36,7 @@ sources:
     resource: repo://web/astro.config.mjs
   - id: openwiki-source-14e56945b7c632a3b335dcec
     resource: repo://web/package.json
-generated: { by: 'hermes', at: '2026-12-26T22:22:05.226Z' }
+generated: { by: 'hermes', at: '2026-12-27T22:21:58.819Z' }
 ---
 
 # Testing, Benchmarking, Docs Site & Skills
@@ -68,7 +68,7 @@ Runs in three phases (default `all`; subcommands `format|build|test|install-hook
 
 - **`tests/helpers/`** — shared fixtures/utilities: `read-repo-file.ts` (the only sanctioned repo-file reader for source guards), `make-png.ts` (sharp PNG fixtures), `tmp-dir.ts`, `css-rule-body.ts`, `extract-function-source.ts`.
 - **`tests/unit/`** — ~47 files: core-module specs (`provider-math`, `image-optimizer`, `heuristic-linter`, `penpot-parser`, `schema`, `fixture`, …) plus drift guards pinning docs/README/package surfaces against the code (`cli-docs-flag-drift`, `cli-version`, `cli-reserved-alias`, `readme-provider-grid-drift`, `readme-dead-file-links`, `benchmark-summary-drift`, `tsconfig-benchmark-coverage`, web CSS/dead-asset guards).
-- **`tests/integration/`** — `cli-commands.test.ts` drives `runRegressionCommand`/`runDesignQaCommand`/`runEstimateCommand` against real fixtures and validates outputs against `TriagePayloadSchema`; it also pins the fail-loud contract of #107: a missing `--input` dir rejects with `[ZeroVisual] --input path does not exist: <dir>` (no payload/artifacts written), and an unreachable `--url` rejects with `[ZeroVisual] design-qa: failed to navigate to <url> (<reason>) — audit aborted` after both `load` and `domcontentloaded` goto attempts (no false-green success JSON). `reporter-aggregation.test.ts` exercises `ZeroVisualReporter` with synthetic `TestCase`/`TestResult` objects, asserting multi-viewport aggregation and `triage-ready.json`.
+- **`tests/integration/`** — `cli-commands.test.ts` drives `runRegressionCommand`/`runDesignQaCommand`/`runEstimateCommand` against real fixtures and validates outputs against `TriagePayloadSchema`; it also pins the fail-loud contracts of #107/#109: a missing `--input` dir rejects with `[ZeroVisual] --input path does not exist: <dir>` (no payload/artifacts written), an unreachable `--url` rejects with `[ZeroVisual] design-qa: failed to navigate to <url> (<reason>) — audit aborted` after both `load` and `domcontentloaded` goto attempts, and a missing explicit `--penpot`/`--designMd` file rejects with `[ZeroVisual] --penpot path does not exist: <path>` (or the `--designMd` variant) before any browser launch — in all cases no false-green success JSON is emitted, while the omitted `--designMd` auto-discovery fallback stays clean (no DESIGN.md candidate → drift check skipped, exit 0). `reporter-aggregation.test.ts` exercises `ZeroVisualReporter` with synthetic `TestCase`/`TestResult` objects, asserting multi-viewport aggregation and `triage-ready.json`.
 
 Benchmark and integration paths import shared code from `src/` directly (never the gitignored `dist/` build artifact), and `tsconfig.json` includes `benchmark/**/*.ts` so the typecheck gate covers the harness.
 
