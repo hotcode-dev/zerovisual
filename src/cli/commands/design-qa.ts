@@ -50,6 +50,23 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
     throw new Error('Missing required option: --url <url>');
   }
 
+  // Explicit design-input paths are user intent: fail loudly instead of
+  // silently skipping the comparison (mirrors the regression --input contract).
+  // Guarded before any side effects (mkdir, browser launch) so the failure
+  // path writes no payload and no artifacts.
+  if (penpotPath) {
+    const resolvedPenpot = path.resolve(process.cwd(), penpotPath);
+    if (!fs.existsSync(resolvedPenpot)) {
+      throw new Error(`[ZeroVisual] --penpot path does not exist: ${resolvedPenpot}`);
+    }
+  }
+  if (designMdPath) {
+    const resolvedDesignMd = path.resolve(process.cwd(), designMdPath);
+    if (!fs.existsSync(resolvedDesignMd)) {
+      throw new Error(`[ZeroVisual] --designMd path does not exist: ${resolvedDesignMd}`);
+    }
+  }
+
   const outputDir = path.resolve(process.cwd(), options.outputDir ?? './test-results');
   const artifactsDir = path.join(outputDir, 'artifacts');
   fs.mkdirSync(artifactsDir, { recursive: true });

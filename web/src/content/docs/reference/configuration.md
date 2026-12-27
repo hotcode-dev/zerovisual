@@ -93,6 +93,8 @@ npx zerovisual design-qa [options]
 
 `zerovisual design-qa` exits non-zero (printing `[ZeroVisual] design-qa: failed to navigate to <url> (<reason>) — audit aborted` to stderr) when the target URL cannot be loaded after both the `load` and `domcontentloaded` navigation attempts — e.g. a typo'd `--url` or a dev server that is not running. In that case no `design-qa-ready.json` payload is written and no `"status": "success"` JSON is emitted, so a false-green audit can no longer pass CI gates. The `domcontentloaded` fallback is still tried first for slow pages; only a total navigation failure aborts the audit.
 
+Explicit design-input paths are validated with the same fail-loud contract: when an explicitly passed `--penpot` or `--designMd` file does not exist, the command exits non-zero (printing `[ZeroVisual] --penpot path does not exist: <path>` or `[ZeroVisual] --designMd path does not exist: <path>` to stderr) before any audit work starts — no `design-qa-ready.json` is written and no `"status": "success"` JSON is emitted, so a typo'd or missing design export can no longer produce a false-clean audit. Omitting `--designMd` is unchanged: DESIGN.md is auto-discovered in the workspace, and when no candidate exists the DESIGN.md drift check is simply skipped and the audit exits 0.
+
 ---
 
 ## 4. CLI: `zerovisual optimize` (or `zerovisual-optimize`)
