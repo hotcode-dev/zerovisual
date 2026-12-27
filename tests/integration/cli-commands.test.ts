@@ -316,5 +316,119 @@ describe('ZeroVisual CLI Commands Integration', () => {
       expect(logSpy).not.toHaveBeenCalled();
       logSpy.mockRestore();
     });
+
+    it('should abort loudly when an explicit --penpot file does not exist (fail loudly, no false-clean audit)', async () => {
+      fs.mkdirSync(cliOutputDir, { recursive: true });
+      const missingPenpot = path.join(cliOutputDir, 'typo-tokens.svg');
+
+      // The guard must abort before any browser/page interaction: if the command
+      // ever reaches newPage, this mock fails the test loudly instead of passing.
+      const guardTripBrowser = {
+        newPage: async () => {
+          throw new Error('design-qa reached the browser despite a missing --penpot path');
+        },
+        close: async () => {}
+      };
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      await expect(
+        runDesignQaCommand({
+          url: 'http://localhost:3000',
+          penpotPath: missingPenpot,
+          outputDir: cliOutputDir,
+          provider: 'openai',
+          browserInstance: guardTripBrowser as any
+        })
+      ).rejects.toThrow(`[ZeroVisual] --penpot path does not exist: ${missingPenpot}`);
+
+      // No payload file, no artifacts dir, and no success JSON on the failure path.
+      expect(fs.existsSync(path.join(cliOutputDir, 'design-qa-ready.json'))).toBe(false);
+      expect(fs.existsSync(path.join(cliOutputDir, 'artifacts'))).toBe(false);
+      expect(logSpy).not.toHaveBeenCalled();
+      logSpy.mockRestore();
+    });
+
+    it('should abort loudly when an explicit --designMd file does not exist (fail loudly, no false-clean audit)', async () => {
+      fs.mkdirSync(cliOutputDir, { recursive: true });
+      const missingDesignMd = path.join(cliOutputDir, 'typo-DESIGN.md');
+
+      const guardTripBrowser = {
+        newPage: async () => {
+          throw new Error('design-qa reached the browser despite a missing --designMd path');
+        },
+        close: async () => {}
+      };
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      await expect(
+        runDesignQaCommand({
+          url: 'http://localhost:3000',
+          designMdPath: missingDesignMd,
+          outputDir: cliOutputDir,
+          provider: 'openai',
+          browserInstance: guardTripBrowser as any
+        })
+      ).rejects.toThrow(`[ZeroVisual] --designMd path does not exist: ${missingDesignMd}`);
+
+      expect(fs.existsSync(path.join(cliOutputDir, 'design-qa-ready.json'))).toBe(false);
+      expect(fs.existsSync(path.join(cliOutputDir, 'artifacts'))).toBe(false);
+      expect(logSpy).not.toHaveBeenCalled();
+      logSpy.mockRestore();
+    });
+
+    it('keeps the omitted --designMd auto-discovery fallback unchanged: no DESIGN.md candidate means no drift check and a clean exit', async () => {
+      // Hermetic: point process.cwd() at an empty workspace so none of the
+      // auto-discovery candidates (DESIGN.md, .impeccable/DESIGN.md,
+      // docs/DESIGN.md) exist regardless of the repo's working tree. The
+      // absolute outputDir keeps design-qa's own cwd-relative resolution inert.
+      const emptyWorkspace = path.join(cliOutputDir, 'empty-workspace');
+      fs.mkdirSync(emptyWorkspace, { recursive: true });
+      const cwdSpy = vi.spyOn(process, 'cwd').mockReturnValue(emptyWorkspace);
+
+      const mockScreenshotBuffer = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const mockPage = {
+        goto: async () => {},
+        evaluate: async (_fn: any, args: any) => {
+          // captureDomContext passes a selector; auditPageHeuristics does not.
+          if (args?.selector !== undefined) {
+            return {
+              resolvedSelector: 'body',
+              tagName: 'body',
+              computedStyles: { display: 'block' },
+              boundingBox: { x: 0, y: 0, width: 800, height: 600 }
+            };
+          }
+          return [];
+        },
+        screenshot: async () => mockScreenshotBuffer,
+        close: async () => {}
+      };
+      const mockBrowser = {
+        newPage: async () => mockPage,
+        close: async () => {}
+      };
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      try {
+        const payload = await runDesignQaCommand({
+          url: 'http://localhost:3000',
+          outputDir: cliOutputDir,
+          provider: 'openai',
+          browserInstance: mockBrowser as any
+        });
+
+        expect(payload.mode).toBe('design-qa');
+        // No explicit design input -> no drift check: penpot deltas empty and
+        // designMdDeltas omitted from the payload (empty-delta contract).
+        expect(payload.failures[0]?.designContext?.penpotDeltas).toEqual([]);
+        expect(payload.failures[0]?.designContext?.designMdDeltas).toBeUndefined();
+        // The audit still completes and writes the payload (exit 0 path).
+        expect(fs.existsSync(path.join(cliOutputDir, 'design-qa-ready.json'))).toBe(true);
+        expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('DESIGN.md deltas: 0'));
+      } finally {
+        cwdSpy.mockRestore();
+        logSpy.mockRestore();
+      }
+    });
   });
 });
