@@ -32,7 +32,8 @@ export interface DesignQaOptions {
   /**
    * One or more target URLs to audit in a single run. Accepts a single URL, a
    * comma-separated list, or a repeated-flag array (citty collects repeated
-   * `--url` flags into `string[]`). Each parsed segment must be a parseable
+   * `--url` flags into `string[]`). Each array entry is ONE atomic target and
+   * is never split on commas. Each parsed segment must be a parseable
    * absolute URL — a URL that legitimately contains a comma cannot be expressed
    * via the comma-separated form and must use repeated `--url` flags instead.
    */
@@ -66,22 +67,21 @@ interface PageAuditSummary {
 /**
  * Normalize the raw `--url` input into a deduplicated list of target URLs.
  *
- * Accepts a single string, a comma-separated string, or an array (citty collects
- * repeated `--url` flags into `string[]`). Every segment is split on commas,
- * trimmed, deduplicated, and validated as a parseable absolute URL so a URL that
- * legitimately contains a comma fails loudly instead of being silently truncated
- * (review round 0, Major #1). Throws when no target survives parsing or any
- * segment is not a parseable URL.
+ * A single string may be comma-separated. An array — what citty produces when
+ * `--url` is repeated — is a list of ATOMIC targets: each entry is one URL and
+ * is never split, so a URL that legitimately contains a comma survives via the
+ * repeated-flag escape hatch (review round 1, blocker). In both forms segments
+ * are trimmed, deduplicated, and validated as a parseable absolute URL so a
+ * comma-containing URL passed via the comma-separated form fails loudly instead
+ * of being silently truncated (review round 0, Major #1). Throws when no target
+ * survives parsing or any segment is not a parseable URL.
  */
 function parseDesignQaTargets(rawUrl: string | string[]): string[] {
-  const raw = Array.isArray(rawUrl) ? rawUrl : [rawUrl];
+  const parts = Array.isArray(rawUrl) ? rawUrl : rawUrl.split(',');
   const segments: string[] = [];
-  for (const entry of raw) {
-    if (typeof entry !== 'string') continue;
-    for (const part of entry.split(',')) {
-      const trimmed = part.trim();
-      if (trimmed) segments.push(trimmed);
-    }
+  for (const part of parts) {
+    const trimmed = part.trim();
+    if (trimmed) segments.push(trimmed);
   }
 
   const unique = [...new Set(segments)];
@@ -391,10 +391,9 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
   // Write the payload + artifacts only when at least one page succeeded, so an
   // all-pages-failed run never leaves a misleading empty-failures payload behind.
   const outputFile = path.join(outputDir, 'design-qa-ready.json');
-  let validated: TriagePayload | undefined;
   if (failures.length > 0) {
     const payload = createTriagePayload('design-qa', provider, getProviderDimensions(provider, lowTokenMode), failures);
-    validated = TriagePayloadSchema.parse(payload);
+    const validated = TriagePayloadSchema.parse(payload);
     fs.mkdirSync(outputDir, { recursive: true });
     fs.writeFileSync(outputFile, JSON.stringify(validated, null, 2), 'utf-8');
 
@@ -478,29 +477,29 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
           `[ZeroVisual] Design QA audit complete for ${targets[0]}. Violations: ${allViolations.length}, Penpot deltas: ${allPenpotDeltas.length}, DESIGN.md deltas: ${allDesignMdDeltas.length}. Wrote: ${outputFile}`
         );
       } else {
-        const perPageList = pagesSummary
-          .map(p => (p.status === 'ok' ? `${p.url} (${p.violationCount} violations)` : `${p.url} (FAILED)`))
-          .join(', ');
+        // This block only runs when failedPages.length === 0, so every entry is
+        // status 'ok' — a partial failure suppresses this summary and loud-fails
+        // below instead (no dead FAILED branch; review round 1, Nit #1).
+        const perPageList = pagesSummary.map(p => `${p.url} (${p.violationCount} violations)`).join(', ');
         console.log(
           `[ZeroVisual] Design QA audit complete for ${targets.length} page(s): ${perPageList}. Total: ${allViolations.length} violations, ${allPenpotDeltas.length} Penpot deltas, ${allDesignMdDeltas.length} DESIGN.md deltas. Wrote: ${outputFile}`
         );
       }
+      // Every page succeeded: hand the validated payload back to the caller.
+      return validated;
     }
   }
 
   // Loud-fail when any page failed (partial or all). A single failed target
   // already threw inside the loop; this covers multi-target partial/all failures.
   // Name every failed URL joined "; " in input order (review round 0, Nit #7) and
-  // exit non-zero. Successful pages' payload + artifacts are already written.
-  if (failedPages.length > 0) {
-    const detail = failedPages.map(p => `${p.url} (${p.error})`).join('; ');
-    const partial = validated ? ` Partial results written to ${outputFile}.` : '';
-    throw new Error(
-      `[ZeroVisual] design-qa: ${failedPages.length} of ${targets.length} page(s) failed to navigate: ${detail}.${partial}`
-    );
-  }
-
-  return validated!;
+  // exit non-zero. Successful pages' payload + artifacts are already written
+  // above (failures.length > 0), so the partial-results note keys off that.
+  const detail = failedPages.map(p => `${p.url} (${p.error})`).join('; ');
+  const partial = failures.length > 0 ? ` Partial results written to ${outputFile}.` : '';
+  throw new Error(
+    `[ZeroVisual] design-qa: ${failedPages.length} of ${targets.length} page(s) failed to navigate: ${detail}.${partial}`
+  );
 }
 
 export const designQaCommand = defineCommand({

@@ -101,7 +101,7 @@ npx zerovisual design-qa \
 # Equivalent: --url "http://localhost:3000,http://localhost:3000/pricing"
 ```
 
-Each value is split on commas, so a URL that legitimately contains a comma must be passed as a repeated `--url` flag; a segment that is not a parseable absolute URL fails loudly instead of being silently truncated. The default and `--json` stdout summaries report per-page violation counts plus a site-wide total, with `suggestedImpeccableCommands` aggregated across pages.
+In the comma-separated form each value is split on commas, while a repeated `--url` flag is always one atomic target and is never split — so a URL that legitimately contains a comma must use repeated flags. A segment that is not a parseable absolute URL fails loudly instead of being silently truncated. The default and `--json` stdout summaries report per-page violation counts plus a site-wide total, with `suggestedImpeccableCommands` aggregated across pages.
 
 ### Exit behavior
 

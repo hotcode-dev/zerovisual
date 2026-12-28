@@ -673,6 +673,31 @@ describe('ZeroVisual CLI Commands Integration', () => {
       ).rejects.toThrow(/invalid --url target/);
     });
 
+    it('repeated --url flags are atomic targets: a comma inside a URL survives the split (review round 1 blocker)', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser } = makeMock({ screenshot });
+
+      // citty collects repeated --url flags into string[]; each entry must be
+      // treated as ONE target and never split, so the documented escape hatch
+      // for comma-containing URLs actually works. Before the fix this threw
+      // "invalid --url target ... : b" — a self-contradictory dead end, because
+      // the error itself advised the (broken) repeated-flag workaround.
+      const payload = await runDesignQaCommand({
+        url: ['http://app/p?tags=a,b', 'http://other.com'],
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        browserInstance: browser as any
+      });
+
+      expect(payload.failures).toHaveLength(2);
+      expect(payload.failures[0]!.filePath).toBe('http://app/p?tags=a,b');
+      expect(payload.failures[1]!.filePath).toBe('http://other.com');
+
+      // Both pages were audited with their own per-page artifacts.
+      const artifactsDir = path.join(cliOutputDir, 'artifacts');
+      expect(fs.readdirSync(artifactsDir).filter(f => f.endsWith('-desktop.webp'))).toHaveLength(2);
+    });
+
     it('throws a distinct message when --url is present but parses to no targets', async () => {
       const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
       const { browser } = makeMock({ screenshot });
