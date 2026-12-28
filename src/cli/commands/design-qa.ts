@@ -11,6 +11,7 @@ import {
   createTriagePayload,
   type TargetProvider,
   type TriagePayload,
+  type FailureEntry,
   type ViewportArtifact,
   type ViolationCropArtifact,
   type HeuristicViolation,
@@ -19,7 +20,7 @@ import {
 } from '../../core/schema.js';
 import { optimizeImageForProvider, getProviderDimensions } from '../../core/image-optimizer.js';
 import { captureDomContext, auditPageHeuristics } from '../../core/dom-extractor.js';
-import { parsePenpotTokens, diffPenpotAgainstDom } from '../../core/penpot-parser.js';
+import { parsePenpotTokens, diffPenpotAgainstDom, type PenpotNodeToken } from '../../core/penpot-parser.js';
 import {
   loadDesignMdFromWorkspace,
   loadImpeccableConfig,
@@ -28,7 +29,14 @@ import {
 import { clusterViolationBoundingBoxes } from '../../core/heuristic-linter.js';
 
 export interface DesignQaOptions {
-  url: string;
+  /**
+   * One or more target URLs to audit in a single run. Accepts a single URL, a
+   * comma-separated list, or a repeated-flag array (citty collects repeated
+   * `--url` flags into `string[]`). Each parsed segment must be a parseable
+   * absolute URL — a URL that legitimately contains a comma cannot be expressed
+   * via the comma-separated form and must use repeated `--url` flags instead.
+   */
+  url: string | string[];
   penpotPath?: string;
   designMdPath?: string;
   maxCrops?: number;
@@ -44,11 +52,86 @@ export const DEFAULT_DESIGN_VIEWPORTS = [
   { name: 'Mobile', width: 390, height: 844, isMobile: true }
 ];
 
-export async function runDesignQaCommand(options: DesignQaOptions): Promise<TriagePayload> {
-  const { url, penpotPath, designMdPath } = options;
-  if (!url) {
-    throw new Error('Missing required option: --url <url>');
+/** Per-page audit summary used by the aggregated stdout summary (`pages` in --json). */
+interface PageAuditSummary {
+  url: string;
+  testId: string;
+  status: 'ok' | 'failed';
+  violationCount: number;
+  penpotDeltaCount: number;
+  designMdDeltaCount: number;
+  error?: string;
+}
+
+/**
+ * Normalize the raw `--url` input into a deduplicated list of target URLs.
+ *
+ * Accepts a single string, a comma-separated string, or an array (citty collects
+ * repeated `--url` flags into `string[]`). Every segment is split on commas,
+ * trimmed, deduplicated, and validated as a parseable absolute URL so a URL that
+ * legitimately contains a comma fails loudly instead of being silently truncated
+ * (review round 0, Major #1). Throws when no target survives parsing or any
+ * segment is not a parseable URL.
+ */
+function parseDesignQaTargets(rawUrl: string | string[]): string[] {
+  const raw = Array.isArray(rawUrl) ? rawUrl : [rawUrl];
+  const segments: string[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== 'string') continue;
+    for (const part of entry.split(',')) {
+      const trimmed = part.trim();
+      if (trimmed) segments.push(trimmed);
+    }
   }
+
+  const unique = [...new Set(segments)];
+  if (unique.length === 0) {
+    // The flag was present but parsed to nothing (e.g. `--url ","`): a distinct
+    // message from citty's required-arg "missing option" error (review #8).
+    throw new Error('Invalid --url: no targets after parsing (use repeated --url or comma-separated values)');
+  }
+  for (const target of unique) {
+    try {
+      new URL(target);
+    } catch {
+      throw new Error(
+        `[ZeroVisual] design-qa: invalid --url target (not a parseable absolute URL): ${target}. ` +
+          'URLs containing a comma must be passed as repeated --url flags, not comma-separated.'
+      );
+    }
+  }
+  return unique;
+}
+
+/**
+ * Assign a unique `design-qa-<slug>` testId to every target URL, in input order.
+ *
+ * slugify("http://a.com") and slugify("http://a.com/") collapse to the same slug,
+ * so a later target's natural slug can equal an earlier target's suffixed form.
+ * To guarantee the no-collision contract universally, each candidate is checked
+ * against the whole run's used set and numeric suffixes (-2, -3, ...) are appended
+ * until unused (review round 0, Major #2).
+ */
+function assignUniqueTestIds(targets: string[]): string[] {
+  const used = new Set<string>();
+  const result: string[] = [];
+  for (const target of targets) {
+    const base = `design-qa-${slugify(target)}`;
+    let candidate = base;
+    let suffix = 2;
+    while (used.has(candidate)) {
+      candidate = `${base}-${suffix}`;
+      suffix++;
+    }
+    used.add(candidate);
+    result.push(candidate);
+  }
+  return result;
+}
+
+export async function runDesignQaCommand(options: DesignQaOptions): Promise<TriagePayload> {
+  const { penpotPath, designMdPath } = options;
+  const targets = parseDesignQaTargets(options.url);
 
   // Explicit design-input paths are user intent: fail loudly instead of
   // silently skipping the comparison (mirrors the regression --input contract).
@@ -70,7 +153,7 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
   const outputDir = path.resolve(process.cwd(), options.outputDir ?? './test-results');
   const artifactsDir = path.join(outputDir, 'artifacts');
   fs.mkdirSync(artifactsDir, { recursive: true });
-  const testId = `design-qa-${slugify(url)}`;
+  const testIds = assignUniqueTestIds(targets);
   const provider = options.provider ?? 'openai';
   const lowTokenMode = options.lowTokenMode ?? false;
   const maxCrops = options.maxCrops ?? 4;
@@ -80,6 +163,16 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
   const designMd = impeccableConfig.designSystemEnabled
     ? loadDesignMdFromWorkspace(process.cwd(), designMdPath)
     : undefined;
+
+  // Parse Penpot tokens once (before the per-page loop) so each page can diff
+  // against its OWN computed styles instead of a selector-colliding run-level
+  // merge (review round 0, Major #3).
+  let penpotTokens: PenpotNodeToken[] | undefined;
+  if (penpotPath && fs.existsSync(penpotPath)) {
+    const content = fs.readFileSync(penpotPath, 'utf-8');
+    const isSvg = penpotPath.endsWith('.svg') || content.trim().startsWith('<svg');
+    penpotTokens = parsePenpotTokens(content, isSvg ? 'svg' : 'json');
+  }
 
   let browser = options.browserInstance;
   let ownBrowser = false;
@@ -98,122 +191,196 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
     ownBrowser = true;
   }
 
-  const viewportsArtifacts: ViewportArtifact[] = [];
-  const aggregatedViolations: HeuristicViolation[] = [];
-  const combinedDomStyles: Record<string, Record<string, string>> = {};
+  const failures: FailureEntry[] = [];
+  const allViolations: HeuristicViolation[] = [];
+  const allPenpotDeltas: PenpotDelta[] = [];
+  const allDesignMdDeltas: DesignMdDelta[] = [];
+  const allViewports: ViewportArtifact[] = [];
+  const pagesSummary: PageAuditSummary[] = [];
+  const failedPages: { url: string; error: string }[] = [];
 
   try {
-    for (const vp of DEFAULT_DESIGN_VIEWPORTS) {
-      const page = await browser.newPage({
-        viewport: { width: vp.width, height: vp.height },
-        isMobile: vp.isMobile
-      });
+    for (let i = 0; i < targets.length; i++) {
+      const url = targets[i]!;
+      const testId = testIds[i]!;
+      const pageViolations: HeuristicViolation[] = [];
+      const pageViewports: ViewportArtifact[] = [];
+      // Per-page computed styles: merged across this page's viewports only, so
+      // Penpot/DESIGN.md deltas never compare against another page's styles.
+      const pageDomStyles: Record<string, Record<string, string>> = {};
+      let pageFailed = false;
+      let pageError = '';
 
-      try {
-        await page.goto(url, { waitUntil: 'load', timeout: 30000 });
-      } catch {
+      for (const vp of DEFAULT_DESIGN_VIEWPORTS) {
+        const page = await browser.newPage({
+          viewport: { width: vp.width, height: vp.height },
+          isMobile: vp.isMobile
+        });
+
         try {
-          await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 15000 });
-        } catch (e: any) {
-          throw new Error(`[ZeroVisual] design-qa: failed to navigate to ${url} (${e?.message ?? e}) — audit aborted`);
-        }
-      }
-
-      // Shared options for both the full-page audit and the scoped DOM capture
-      const pageOpts = {
-        isMobileViewport: vp.isMobile,
-        viewportName: vp.name,
-        designMd,
-        ignoreRules: impeccableConfig.ignoreRules
-      };
-
-      // Collect DOM heuristics, rendered AI-slop rules, and computed styles
-      const { heuristicViolations, computedStylesMap } = await auditPageHeuristics(page, pageOpts);
-      Object.assign(combinedDomStyles, computedStylesMap);
-
-      // Scoped DOM context
-      const domContext = await captureDomContext(page, 'body', pageOpts);
-
-      // Capture above-the-fold viewport screenshot and downscale to 1-tile WebP
-      const rawScreenshot = await page.screenshot({ fullPage: false });
-      const optimized = await optimizeImageForProvider(rawScreenshot, {
-        provider,
-        lowTokenMode
-      });
-
-      const safeVpName = slugify(vp.name);
-      const diffImagePath = path.join(artifactsDir, `${testId}-${safeVpName}.webp`);
-      fs.writeFileSync(diffImagePath, optimized.buffer);
-
-      // Capture full-page buffer to generate clustered 1-tile violation crops (including below-the-fold)
-      const violationCrops: ViolationCropArtifact[] = [];
-      if (maxCrops > 0 && heuristicViolations.some(v => v.boundingBox)) {
-        let fullPageBuffer = rawScreenshot;
-        try {
-          fullPageBuffer = await page.screenshot({ fullPage: true });
+          await page.goto(url, { waitUntil: 'load', timeout: 30000 });
         } catch {
-          fullPageBuffer = rawScreenshot;
+          try {
+            await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 15000 });
+          } catch (e: any) {
+            // Always release the failed page before moving on (review round 0,
+            // Nit #5): with an injected browserInstance the page would otherwise
+            // persist across the remaining targets.
+            await page.close();
+            if (targets.length === 1) {
+              // Single-target backward compatibility: abort loudly, write nothing.
+              throw new Error(
+                `[ZeroVisual] design-qa: failed to navigate to ${url} (${e?.message ?? e}) — audit aborted`
+              );
+            }
+            // Multi-target: record this page's failure and continue so successful
+            // pages still produce payload entries + artifacts (no false green).
+            pageFailed = true;
+            pageError = String(e?.message ?? e);
+            break;
+          }
         }
 
-        const meta = await sharp(fullPageBuffer).metadata();
-        const fullW = meta.width ?? vp.width;
-        const fullH = meta.height ?? vp.height;
+        // Shared options for both the full-page audit and the scoped DOM capture
+        const pageOpts = {
+          isMobileViewport: vp.isMobile,
+          viewportName: vp.name,
+          designMd,
+          ignoreRules: impeccableConfig.ignoreRules
+        };
 
-        const clusters = clusterViolationBoundingBoxes(
-          heuristicViolations,
-          { width: fullW, height: fullH },
-          { maxCrops, padding: 32 }
-        );
+        // Collect DOM heuristics, rendered AI-slop rules, and computed styles
+        const { heuristicViolations, computedStylesMap } = await auditPageHeuristics(page, pageOpts);
+        Object.assign(pageDomStyles, computedStylesMap);
 
-        for (const cluster of clusters) {
-          const croppedOpt = await optimizeImageForProvider(fullPageBuffer, {
-            provider,
-            lowTokenMode,
-            cropBox: cluster.boundingBox
-          });
-          const cropFilePath = path.join(artifactsDir, `${testId}-${safeVpName}-${cluster.id}.webp`);
-          fs.writeFileSync(cropFilePath, croppedOpt.buffer);
+        // Scoped DOM context
+        const domContext = await captureDomContext(page, 'body', pageOpts);
 
-          for (const vIdx of cluster.violationIndices) {
-            if (heuristicViolations[vIdx]) {
-              heuristicViolations[vIdx]!.cropImagePath = cropFilePath;
-            }
+        // Capture above-the-fold viewport screenshot and downscale to 1-tile WebP
+        const rawScreenshot = await page.screenshot({ fullPage: false });
+        const optimized = await optimizeImageForProvider(rawScreenshot, {
+          provider,
+          lowTokenMode
+        });
+
+        const safeVpName = slugify(vp.name);
+        const diffImagePath = path.join(artifactsDir, `${testId}-${safeVpName}.webp`);
+        fs.writeFileSync(diffImagePath, optimized.buffer);
+
+        // Capture full-page buffer to generate clustered 1-tile violation crops (including below-the-fold)
+        const violationCrops: ViolationCropArtifact[] = [];
+        if (maxCrops > 0 && heuristicViolations.some(v => v.boundingBox)) {
+          let fullPageBuffer = rawScreenshot;
+          try {
+            fullPageBuffer = await page.screenshot({ fullPage: true });
+          } catch {
+            fullPageBuffer = rawScreenshot;
           }
 
-          violationCrops.push({
-            id: cluster.id,
-            boundingBox: cluster.boundingBox,
-            rules: cluster.rules,
-            elements: cluster.elements,
-            suggestedCommands: cluster.suggestedCommands,
-            imagePath: cropFilePath,
-            imageBase64: croppedOpt.dataUri
-          });
+          const meta = await sharp(fullPageBuffer).metadata();
+          const fullW = meta.width ?? vp.width;
+          const fullH = meta.height ?? vp.height;
+
+          const clusters = clusterViolationBoundingBoxes(
+            heuristicViolations,
+            { width: fullW, height: fullH },
+            { maxCrops, padding: 32 }
+          );
+
+          for (const cluster of clusters) {
+            const croppedOpt = await optimizeImageForProvider(fullPageBuffer, {
+              provider,
+              lowTokenMode,
+              cropBox: cluster.boundingBox
+            });
+            const cropFilePath = path.join(artifactsDir, `${testId}-${safeVpName}-${cluster.id}.webp`);
+            fs.writeFileSync(cropFilePath, croppedOpt.buffer);
+
+            for (const vIdx of cluster.violationIndices) {
+              if (heuristicViolations[vIdx]) {
+                heuristicViolations[vIdx]!.cropImagePath = cropFilePath;
+              }
+            }
+
+            violationCrops.push({
+              id: cluster.id,
+              boundingBox: cluster.boundingBox,
+              rules: cluster.rules,
+              elements: cluster.elements,
+              suggestedCommands: cluster.suggestedCommands,
+              imagePath: cropFilePath,
+              imageBase64: croppedOpt.dataUri
+            });
+          }
         }
+
+        pageViolations.push(...heuristicViolations);
+
+        pageViewports.push({
+          project: vp.name,
+          viewport: { width: vp.width, height: vp.height },
+          diffPixelRatio: 0,
+          boundingBox: {
+            x: 0,
+            y: 0,
+            width: vp.width,
+            height: vp.height
+          },
+          ariaSnapshot: domContext.ariaSnapshot,
+          computedStyles: domContext.computedStyles,
+          images: {
+            diffBase64: optimized.dataUri,
+            diffImagePath
+          },
+          ...(violationCrops.length > 0 ? { violationCrops } : {})
+        });
+
+        await page.close();
       }
 
-      aggregatedViolations.push(...heuristicViolations);
+      if (pageFailed) {
+        failedPages.push({ url, error: pageError });
+        pagesSummary.push({
+          url,
+          testId,
+          status: 'failed',
+          violationCount: 0,
+          penpotDeltaCount: 0,
+          designMdDeltaCount: 0,
+          error: pageError
+        });
+        continue;
+      }
 
-      viewportsArtifacts.push({
-        project: vp.name,
-        viewport: { width: vp.width, height: vp.height },
-        diffPixelRatio: 0,
-        boundingBox: {
-          x: 0,
-          y: 0,
-          width: vp.width,
-          height: vp.height
-        },
-        ariaSnapshot: domContext.ariaSnapshot,
-        computedStyles: domContext.computedStyles,
-        images: {
-          diffBase64: optimized.dataUri,
-          diffImagePath
-        },
-        ...(violationCrops.length > 0 ? { violationCrops } : {})
+      // Per-page Penpot / DESIGN.md deltas against this page's own styles.
+      const pagePenpotDeltas = penpotTokens ? diffPenpotAgainstDom(penpotTokens, pageDomStyles) : [];
+      const pageDesignMdDeltas = designMd ? diffDesignMdAgainstDom(designMd, pageDomStyles) : [];
+
+      failures.push({
+        testId,
+        testTitle: `UI Design QA Audit for ${url}`,
+        filePath: url,
+        selector: 'body',
+        viewports: pageViewports,
+        designContext: {
+          heuristicViolations: pageViolations,
+          penpotDeltas: pagePenpotDeltas,
+          ...(pageDesignMdDeltas.length > 0 ? { designMdDeltas: pageDesignMdDeltas } : {})
+        }
       });
 
-      await page.close();
+      allViolations.push(...pageViolations);
+      allPenpotDeltas.push(...pagePenpotDeltas);
+      allDesignMdDeltas.push(...pageDesignMdDeltas);
+      allViewports.push(...pageViewports);
+      pagesSummary.push({
+        url,
+        testId,
+        status: 'ok',
+        violationCount: pageViolations.length,
+        penpotDeltaCount: pagePenpotDeltas.length,
+        designMdDeltaCount: pageDesignMdDeltas.length
+      });
     }
   } finally {
     if (ownBrowser && browser) {
@@ -221,86 +388,119 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
     }
   }
 
-  // Handle optional Penpot tokens comparison
-  const penpotDeltas: PenpotDelta[] = [];
-  if (penpotPath && fs.existsSync(penpotPath)) {
-    const content = fs.readFileSync(penpotPath, 'utf-8');
-    const isSvg = penpotPath.endsWith('.svg') || content.trim().startsWith('<svg');
-    const tokens = parsePenpotTokens(content, isSvg ? 'svg' : 'json');
-    const deltas = diffPenpotAgainstDom(tokens, combinedDomStyles);
-    penpotDeltas.push(...deltas);
-  }
+  // Write the payload + artifacts only when at least one page succeeded, so an
+  // all-pages-failed run never leaves a misleading empty-failures payload behind.
+  const outputFile = path.join(outputDir, 'design-qa-ready.json');
+  let validated: TriagePayload | undefined;
+  if (failures.length > 0) {
+    const payload = createTriagePayload('design-qa', provider, getProviderDimensions(provider, lowTokenMode), failures);
+    validated = TriagePayloadSchema.parse(payload);
+    fs.mkdirSync(outputDir, { recursive: true });
+    fs.writeFileSync(outputFile, JSON.stringify(validated, null, 2), 'utf-8');
 
-  // Handle optional DESIGN.md comparison deltas
-  const designMdDeltas: DesignMdDelta[] = designMd ? diffDesignMdAgainstDom(designMd, combinedDomStyles) : [];
+    const suggestedImpeccableCommands = Array.from(
+      new Set(allViolations.map(v => v.suggestedCommand).filter((cmd): cmd is string => Boolean(cmd)))
+    );
 
-  const payload = createTriagePayload('design-qa', provider, getProviderDimensions(provider, lowTokenMode), [
-    {
-      testId,
-      testTitle: `UI Design QA Audit for ${url}`,
-      filePath: url,
-      selector: 'body',
-      viewports: viewportsArtifacts,
-      designContext: {
-        heuristicViolations: aggregatedViolations,
-        penpotDeltas,
-        ...(designMdDeltas.length > 0 ? { designMdDeltas } : {})
+    // Print the aggregated success summary only when every page succeeded; a run
+    // with any failed page loud-fails below instead of emitting a false green.
+    if (failedPages.length === 0) {
+      if (options.json) {
+        if (targets.length === 1) {
+          // Single-target --json shape: byte-for-byte backward compatible.
+          console.log(
+            JSON.stringify(
+              {
+                status: 'success',
+                url: targets[0],
+                outputFile,
+                targetProvider: provider,
+                tileDimensions: validated.tileDimensions,
+                heuristicViolationsCount: allViolations.length,
+                penpotDeltasCount: allPenpotDeltas.length,
+                designMdDeltasCount: allDesignMdDeltas.length,
+                suggestedImpeccableCommands,
+                heuristicViolations: allViolations,
+                penpotDeltas: allPenpotDeltas,
+                ...(allDesignMdDeltas.length > 0 ? { designMdDeltas: allDesignMdDeltas } : {}),
+                viewports: allViewports.map(v => ({
+                  project: v.project,
+                  viewport: v.viewport,
+                  ariaSnapshot: v.ariaSnapshot,
+                  computedStyles: v.computedStyles,
+                  diffImagePath: v.images.diffImagePath,
+                  violationCrops: (v.violationCrops ?? []).map(c => ({
+                    id: c.id,
+                    boundingBox: c.boundingBox,
+                    rules: c.rules,
+                    elements: c.elements,
+                    suggestedCommands: c.suggestedCommands,
+                    imagePath: c.imagePath
+                  }))
+                }))
+              },
+              null,
+              2
+            )
+          );
+        } else {
+          // Multi-target --json key set (pinned, review round 0, Major #4):
+          //   persist  -> status, outputFile, targetProvider, tileDimensions,
+          //               per-page counts (pages[]), totalViolations,
+          //               heuristicViolations, penpotDeltas, designMdDeltas?,
+          //               suggestedImpeccableCommands (aggregated, deduped)
+          //   drop     -> url (ambiguous with N targets), viewports (per-page
+          //               viewports live in each FailureEntry inside the payload;
+          //               a top-level concatenated array would be lossy/ambiguous)
+          //   add      -> pages[] (per-page url/testId/counts/status), totalViolations
+          console.log(
+            JSON.stringify(
+              {
+                status: 'success',
+                outputFile,
+                targetProvider: provider,
+                tileDimensions: validated.tileDimensions,
+                pages: pagesSummary,
+                totalViolations: allViolations.length,
+                heuristicViolations: allViolations,
+                penpotDeltas: allPenpotDeltas,
+                ...(allDesignMdDeltas.length > 0 ? { designMdDeltas: allDesignMdDeltas } : {}),
+                suggestedImpeccableCommands
+              },
+              null,
+              2
+            )
+          );
+        }
+      } else if (targets.length === 1) {
+        // Single-target human line: byte-for-byte backward compatible.
+        console.log(
+          `[ZeroVisual] Design QA audit complete for ${targets[0]}. Violations: ${allViolations.length}, Penpot deltas: ${allPenpotDeltas.length}, DESIGN.md deltas: ${allDesignMdDeltas.length}. Wrote: ${outputFile}`
+        );
+      } else {
+        const perPageList = pagesSummary
+          .map(p => (p.status === 'ok' ? `${p.url} (${p.violationCount} violations)` : `${p.url} (FAILED)`))
+          .join(', ');
+        console.log(
+          `[ZeroVisual] Design QA audit complete for ${targets.length} page(s): ${perPageList}. Total: ${allViolations.length} violations, ${allPenpotDeltas.length} Penpot deltas, ${allDesignMdDeltas.length} DESIGN.md deltas. Wrote: ${outputFile}`
+        );
       }
     }
-  ]);
+  }
 
-  const validated = TriagePayloadSchema.parse(payload);
-  fs.mkdirSync(outputDir, { recursive: true });
-  const outputFile = path.join(outputDir, 'design-qa-ready.json');
-  fs.writeFileSync(outputFile, JSON.stringify(validated, null, 2), 'utf-8');
-
-  const suggestedImpeccableCommands = Array.from(
-    new Set(aggregatedViolations.map(v => v.suggestedCommand).filter((cmd): cmd is string => Boolean(cmd)))
-  );
-
-  if (options.json) {
-    console.log(
-      JSON.stringify(
-        {
-          status: 'success',
-          url,
-          outputFile,
-          targetProvider: provider,
-          tileDimensions: validated.tileDimensions,
-          heuristicViolationsCount: aggregatedViolations.length,
-          penpotDeltasCount: penpotDeltas.length,
-          designMdDeltasCount: designMdDeltas.length,
-          suggestedImpeccableCommands,
-          heuristicViolations: aggregatedViolations,
-          penpotDeltas,
-          ...(designMdDeltas.length > 0 ? { designMdDeltas } : {}),
-          viewports: viewportsArtifacts.map(v => ({
-            project: v.project,
-            viewport: v.viewport,
-            ariaSnapshot: v.ariaSnapshot,
-            computedStyles: v.computedStyles,
-            diffImagePath: v.images.diffImagePath,
-            violationCrops: (v.violationCrops ?? []).map(c => ({
-              id: c.id,
-              boundingBox: c.boundingBox,
-              rules: c.rules,
-              elements: c.elements,
-              suggestedCommands: c.suggestedCommands,
-              imagePath: c.imagePath
-            }))
-          }))
-        },
-        null,
-        2
-      )
-    );
-  } else {
-    console.log(
-      `[ZeroVisual] Design QA audit complete for ${url}. Violations: ${aggregatedViolations.length}, Penpot deltas: ${penpotDeltas.length}, DESIGN.md deltas: ${designMdDeltas.length}. Wrote: ${outputFile}`
+  // Loud-fail when any page failed (partial or all). A single failed target
+  // already threw inside the loop; this covers multi-target partial/all failures.
+  // Name every failed URL joined "; " in input order (review round 0, Nit #7) and
+  // exit non-zero. Successful pages' payload + artifacts are already written.
+  if (failedPages.length > 0) {
+    const detail = failedPages.map(p => `${p.url} (${p.error})`).join('; ');
+    const partial = validated ? ` Partial results written to ${outputFile}.` : '';
+    throw new Error(
+      `[ZeroVisual] design-qa: ${failedPages.length} of ${targets.length} page(s) failed to navigate: ${detail}.${partial}`
     );
   }
 
-  return validated;
+  return validated!;
 }
 
 export const designQaCommand = defineCommand({
@@ -314,7 +514,8 @@ export const designQaCommand = defineCommand({
       type: 'string',
       alias: 'u',
       required: true,
-      description: 'Live local or staging URL to audit (e.g. http://localhost:3000)'
+      description:
+        'Live local or staging URL to audit (e.g. http://localhost:3000). Audit multiple pages in one run by repeating --url or comma-separating values; URLs containing a comma must use repeated --url flags.'
     },
     penpot: {
       type: 'string',
@@ -343,7 +544,7 @@ export const designQaCommand = defineCommand({
     const provider = TargetProviderSchema.parse(args.provider);
     const maxCrops = parseInt(String(args.maxCrops ?? '4'), 10);
     await runDesignQaCommand({
-      url: args.url,
+      url: args.url as string | string[],
       penpotPath: args.penpot,
       designMdPath: args.designMd,
       maxCrops: Number.isNaN(maxCrops) ? 4 : maxCrops,

@@ -174,6 +174,12 @@ npx zerovisual design-qa \
   --penpot ./designs/checkout.svg \
   --provider gemini \
   --lowTokenMode
+
+# Audit multiple pages in one run (repeat --url, or comma-separate values):
+npx zerovisual design-qa \
+  --url http://localhost:3000 \
+  --url http://localhost:3000/pricing \
+  --provider anthropic
 ```
 
 ### C. Triage Existing Visual Failures in CI (`zerovisual regression`)
