@@ -431,4 +431,305 @@ describe('ZeroVisual CLI Commands Integration', () => {
       }
     });
   });
+
+  describe('runDesignQaCommand multi-URL site-wide audit (Increment 1)', () => {
+    // A violation-producing element so auditPageHeuristics emits heuristic
+    // violations + clustered crops (off-grid 13px padding, 36x36 tap target).
+    const violationElement = {
+      selector: 'button#cta',
+      tagName: 'button',
+      isInteractive: true,
+      computedStyles: {
+        color: 'rgb(255, 255, 255)',
+        backgroundColor: 'rgb(0, 102, 204)',
+        padding: '13px',
+        fontSize: '16px',
+        lineHeight: '24px'
+      },
+      boundingBox: { x: 50, y: 50, width: 36, height: 36 }
+    };
+
+    /**
+     * Mock browser that audits N pages. `failUrls` makes goto throw for those
+     * URLs (after both navigation attempts) so partial-failure paths are
+     * exercisable. `gotoAttemptsByPage` records how many times each URL was
+     * attempted so the two-attempt navigation contract is assertable.
+     */
+    function makeMock(opts: { failUrls?: Set<string>; screenshot: Buffer }) {
+      const gotoAttemptsByPage: Record<string, number> = {};
+      const browser = {
+        newPage: async () => {
+          return {
+            goto: async (url: string) => {
+              gotoAttemptsByPage[url] = (gotoAttemptsByPage[url] ?? 0) + 1;
+              if (opts.failUrls?.has(url)) throw new Error('net::ERR_CONNECTION_REFUSED');
+            },
+            evaluate: async (_fn: any, args: any) => {
+              if (args?.selector !== undefined) {
+                return {
+                  resolvedSelector: 'body',
+                  tagName: 'body',
+                  computedStyles: { display: 'block' },
+                  boundingBox: { x: 0, y: 0, width: 800, height: 600 }
+                };
+              }
+              return [violationElement];
+            },
+            locator: () => ({
+              first: () => ({ ariaSnapshot: async () => '- region "Main Content"' }),
+              ariaSnapshot: async () => '- region "Main Content"'
+            }),
+            screenshot: async () => opts.screenshot,
+            close: async () => {}
+          };
+        },
+        close: async () => {}
+      };
+      return { browser, gotoAttemptsByPage };
+    }
+
+    it('audits 2 URLs in one run: one FailureEntry per page, per-page artifacts, aggregated counts', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser } = makeMock({ screenshot });
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      const payload = await runDesignQaCommand({
+        url: ['http://alpha.test', 'http://beta.test'],
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        browserInstance: browser as any
+      });
+
+      expect(payload.mode).toBe('design-qa');
+      expect(payload.failures).toHaveLength(2);
+
+      const [first, second] = payload.failures;
+      expect(first!.filePath).toBe('http://alpha.test');
+      expect(second!.filePath).toBe('http://beta.test');
+      expect(first!.testId).toBe('design-qa-http-alpha-test');
+      expect(second!.testId).toBe('design-qa-http-beta-test');
+      expect(first!.testId).not.toBe(second!.testId);
+      // Each page carries its own viewports + violations.
+      expect(first!.viewports).toHaveLength(2);
+      expect(second!.viewports).toHaveLength(2);
+      expect(first!.designContext?.heuristicViolations.length).toBeGreaterThan(0);
+      expect(second!.designContext?.heuristicViolations.length).toBeGreaterThan(0);
+
+      // Per-page artifact files exist with page-scoped names (no collisions).
+      const artifactsDir = path.join(cliOutputDir, 'artifacts');
+      expect(fs.existsSync(path.join(artifactsDir, 'design-qa-http-alpha-test-desktop.webp'))).toBe(true);
+      expect(fs.existsSync(path.join(artifactsDir, 'design-qa-http-beta-test-desktop.webp'))).toBe(true);
+      expect(fs.existsSync(path.join(artifactsDir, 'design-qa-http-alpha-test-mobile.webp'))).toBe(true);
+      expect(fs.existsSync(path.join(artifactsDir, 'design-qa-http-beta-test-mobile.webp'))).toBe(true);
+
+      // Payload still validates against the unchanged schema.
+      const onDisk = JSON.parse(fs.readFileSync(path.join(cliOutputDir, 'design-qa-ready.json'), 'utf-8'));
+      expect(TriagePayloadSchema.parse(onDisk).failures).toHaveLength(2);
+
+      // Multi-target human summary lists per-page counts + site-wide total.
+      const summaryLine = logSpy.mock.calls.map(c => String(c[0])).find(l => l.includes('page(s)'));
+      expect(summaryLine).toContain('http://alpha.test');
+      expect(summaryLine).toContain('http://beta.test');
+      expect(summaryLine).toContain('Total:');
+      logSpy.mockRestore();
+    });
+
+    it('single --url stays byte-for-byte backward compatible (same payload, artifact names, summary)', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser } = makeMock({ screenshot });
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      const payload = await runDesignQaCommand({
+        url: 'http://localhost:3000',
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        browserInstance: browser as any
+      });
+
+      expect(payload.failures).toHaveLength(1);
+      expect(payload.failures[0]!.testId).toBe('design-qa-http-localhost-3000');
+      expect(payload.failures[0]!.filePath).toBe('http://localhost:3000');
+
+      const artifactsDir = path.join(cliOutputDir, 'artifacts');
+      expect(fs.existsSync(path.join(artifactsDir, 'design-qa-http-localhost-3000-desktop.webp'))).toBe(true);
+
+      // Single-target human line keeps the exact legacy format (no "page(s)"
+      // multi wording); the violation count is asserted via the payload so the
+      // check proves the wording/structure, not a brittle literal.
+      const lines = logSpy.mock.calls.map(c => String(c[0]));
+      const violationCount = payload.failures[0]!.designContext!.heuristicViolations.length;
+      expect(
+        lines.includes(
+          `[ZeroVisual] Design QA audit complete for http://localhost:3000. Violations: ${violationCount}, Penpot deltas: 0, DESIGN.md deltas: 0. Wrote: ${path.join(
+            cliOutputDir,
+            'design-qa-ready.json'
+          )}`
+        )
+      ).toBe(true);
+      expect(lines.every(l => !l.includes('page(s)'))).toBe(true);
+      logSpy.mockRestore();
+    });
+
+    it('one unreachable URL among valid targets: non-zero exit, per-page error line, valid page still written', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser, gotoAttemptsByPage } = makeMock({ failUrls: new Set(['http://down.test']), screenshot });
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      await expect(
+        runDesignQaCommand({
+          url: ['http://up.test', 'http://down.test'],
+          outputDir: cliOutputDir,
+          provider: 'openai',
+          browserInstance: browser as any
+        })
+      ).rejects.toThrow(/http:\/\/down\.test/);
+
+      // Both navigation attempts were made for the failing URL before recording it.
+      expect(gotoAttemptsByPage['http://down.test']).toBe(2);
+
+      // The successful page's payload + artifacts are still written (partial results).
+      const outputFile = path.join(cliOutputDir, 'design-qa-ready.json');
+      expect(fs.existsSync(outputFile)).toBe(true);
+      const onDisk = TriagePayloadSchema.parse(JSON.parse(fs.readFileSync(outputFile, 'utf-8')));
+      expect(onDisk.failures).toHaveLength(1);
+      expect(onDisk.failures[0]!.filePath).toBe('http://up.test');
+      expect(fs.existsSync(path.join(cliOutputDir, 'artifacts', 'design-qa-http-up-test-desktop.webp'))).toBe(true);
+
+      // No false-green success summary is emitted when a page failed.
+      expect(logSpy.mock.calls.map(c => String(c[0])).some(l => l.includes('page(s)'))).toBe(false);
+      logSpy.mockRestore();
+    });
+
+    it('--json multi-target shape: pages[] + totalViolations, drops top-level url and viewports', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser } = makeMock({ screenshot });
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      await runDesignQaCommand({
+        url: ['http://alpha.test', 'http://beta.test'],
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        json: true,
+        browserInstance: browser as any
+      });
+
+      const jsonOut = JSON.parse(logSpy.mock.calls.map(c => String(c[0])).find(l => l.startsWith('{'))!);
+      expect(jsonOut.status).toBe('success');
+      expect(jsonOut.pages).toHaveLength(2);
+      expect(jsonOut.pages.map((p: any) => p.url)).toEqual(['http://alpha.test', 'http://beta.test']);
+      expect(jsonOut.pages.every((p: any) => p.status === 'ok')).toBe(true);
+      expect(jsonOut.pages.every((p: any) => typeof p.violationCount === 'number')).toBe(true);
+      expect(jsonOut.totalViolations).toBe(jsonOut.pages.reduce((s: number, p: any) => s + p.violationCount, 0));
+      // Pinned multi-target key set: url + viewports dropped, aggregates present.
+      expect(jsonOut.url).toBeUndefined();
+      expect(jsonOut.viewports).toBeUndefined();
+      expect(jsonOut.outputFile).toBeDefined();
+      expect(jsonOut.targetProvider).toBe('openai');
+      expect(jsonOut.tileDimensions).toBeDefined();
+      expect(Array.isArray(jsonOut.heuristicViolations)).toBe(true);
+      expect(Array.isArray(jsonOut.suggestedImpeccableCommands)).toBe(true);
+      logSpy.mockRestore();
+    });
+
+    it('assigns unique testIds even when a later natural slug collides with an earlier suffixed form', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser } = makeMock({ screenshot });
+
+      // slugify collapses "http://a.com" and "http://a.com/" to the same slug, and
+      // "http://a.com-2" naturally equals the second target's suffixed form.
+      const payload = await runDesignQaCommand({
+        url: ['http://a.com', 'http://a.com/', 'http://a.com-2'],
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        browserInstance: browser as any
+      });
+
+      expect(payload.failures).toHaveLength(3);
+      const testIds = payload.failures.map(f => f.testId);
+      expect(new Set(testIds).size).toBe(3); // no duplicate testIds
+      expect(testIds).toEqual(['design-qa-http-a-com', 'design-qa-http-a-com-2', 'design-qa-http-a-com-2-2']);
+
+      // No artifact filename collisions: each page wrote distinct viewport files.
+      const artifactsDir = path.join(cliOutputDir, 'artifacts');
+      const desktopFiles = fs.readdirSync(artifactsDir).filter(f => f.endsWith('-desktop.webp'));
+      expect(new Set(desktopFiles).size).toBe(desktopFiles.length);
+      expect(desktopFiles.length).toBe(3);
+    });
+
+    it('rejects a comma-containing URL segment loudly instead of silently truncating it', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser } = makeMock({ screenshot });
+
+      // "http://app/p?tags=a,b" splits to ["http://app/p?tags=a", "b"]; "b" is not
+      // a parseable URL, so the run fails loudly rather than auditing a truncated
+      // query and then failing on "b" (review round 0, Major #1).
+      await expect(
+        runDesignQaCommand({
+          url: 'http://app/p?tags=a,b',
+          outputDir: cliOutputDir,
+          provider: 'openai',
+          browserInstance: browser as any
+        })
+      ).rejects.toThrow(/invalid --url target/);
+    });
+
+    it('repeated --url flags are atomic targets: a comma inside a URL survives the split (review round 1 blocker)', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser } = makeMock({ screenshot });
+
+      // citty collects repeated --url flags into string[]; each entry must be
+      // treated as ONE target and never split, so the documented escape hatch
+      // for comma-containing URLs actually works. Before the fix this threw
+      // "invalid --url target ... : b" — a self-contradictory dead end, because
+      // the error itself advised the (broken) repeated-flag workaround.
+      const payload = await runDesignQaCommand({
+        url: ['http://app/p?tags=a,b', 'http://other.com'],
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        browserInstance: browser as any
+      });
+
+      expect(payload.failures).toHaveLength(2);
+      expect(payload.failures[0]!.filePath).toBe('http://app/p?tags=a,b');
+      expect(payload.failures[1]!.filePath).toBe('http://other.com');
+
+      // Both pages were audited with their own per-page artifacts.
+      const artifactsDir = path.join(cliOutputDir, 'artifacts');
+      expect(fs.readdirSync(artifactsDir).filter(f => f.endsWith('-desktop.webp'))).toHaveLength(2);
+    });
+
+    it('throws a distinct message when --url is present but parses to no targets', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser } = makeMock({ screenshot });
+
+      await expect(
+        runDesignQaCommand({
+          url: ',',
+          outputDir: cliOutputDir,
+          provider: 'openai',
+          browserInstance: browser as any
+        })
+      ).rejects.toThrow(/no targets after parsing/);
+    });
+
+    it('branches output format on deduped target count: duplicate URLs collapse to the single-target format', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser } = makeMock({ screenshot });
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      const payload = await runDesignQaCommand({
+        url: 'http://a.com,http://a.com',
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        browserInstance: browser as any
+      });
+
+      // Deduped to one target -> single-target format (review round 0, Nit #6).
+      expect(payload.failures).toHaveLength(1);
+      const lines = logSpy.mock.calls.map(c => String(c[0]));
+      expect(lines.some(l => l.includes('Design QA audit complete for http://a.com.'))).toBe(true);
+      expect(lines.every(l => !l.includes('page(s)'))).toBe(true);
+      logSpy.mockRestore();
+    });
+  });
 });

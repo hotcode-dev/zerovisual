@@ -207,6 +207,16 @@ npx zerovisual design-qa \
   --url http://localhost:3000/checkout \
   --penpot ./designs/checkout-artboard.svg \
   --provider anthropic
+
+# Audit an entire product surface in ONE run (one browser lifecycle, one
+# aggregated verdict): repeat --url, or comma-separate the values.
+npx zerovisual design-qa \
+  --url http://localhost:3000 \
+  --url http://localhost:3000/pricing \
+  --provider anthropic
+# Equivalent comma-separated form (URLs containing a comma must use repeated
+# --url flags, since each value is split on commas):
+npx zerovisual design-qa --url "http://localhost:3000,http://localhost:3000/checkout" --provider anthropic
 ```
 
 #### Mode C: Process Visual Regressions in CI (`zerovisual regression`)

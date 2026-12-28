@@ -80,7 +80,7 @@ npx zerovisual design-qa [options]
 
 | Flag | Shorthand | Type | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| `--url` | `-u` | `string` | *Required* | The target URL to audit (e.g., `http://localhost:3000` or staging environment). |
+| `--url` | `-u` | `string` | *Required* | The target URL to audit (e.g., `http://localhost:3000` or staging environment). Repeat `--url` (or comma-separate values) to audit multiple pages in one run. |
 | `--designMd` | | `string` | Auto-discovered | Optional path to `DESIGN.md` (auto-discovered in `./DESIGN.md`, `./.impeccable/DESIGN.md`, or `./docs/DESIGN.md` if omitted). |
 | `--penpot` | | `string` | `undefined` | Optional path to an exported Penpot SVG artboard, Penpot JSON, or W3C DTCG token file. |
 | `--maxCrops` | | `number` | `4` | Maximum number of clustered 1-tile `.webp` violation crops generated per viewport (in addition to the 1-tile viewport overview). |
@@ -88,6 +88,20 @@ npx zerovisual design-qa [options]
 | `--provider` | `-p` | `string` | `'openai'` | Target vision provider (`openai`, `anthropic`, `gemini`, `gemma`, `qwen`, `llama`, `mistral`, `deepseek`, `local`). |
 | `--lowTokenMode` | | `boolean` | `false` | Enable aggressive low-token downscaling for design screenshots. |
 | `--json` | | `boolean` | `false` | Output concise JSON audit summary (including `suggestedImpeccableCommands`, `violationCrops`, and `designMdDeltas`) to stdout. |
+
+### Multi-page audits
+
+Repeat `--url` (or comma-separate the values) to audit several pages in a single run — one browser lifecycle, one aggregated `design-qa-ready.json` with a `FailureEntry` per page, and per-page WebP artifacts under `<output>/artifacts/` (page-scoped filenames, never colliding):
+
+```bash
+npx zerovisual design-qa \
+  --url http://localhost:3000 \
+  --url http://localhost:3000/pricing \
+  --provider anthropic
+# Equivalent: --url "http://localhost:3000,http://localhost:3000/pricing"
+```
+
+In the comma-separated form each value is split on commas, while a repeated `--url` flag is always one atomic target and is never split — so a URL that legitimately contains a comma must use repeated flags. A segment that is not a parseable absolute URL fails loudly instead of being silently truncated. The default and `--json` stdout summaries report per-page violation counts plus a site-wide total, with `suggestedImpeccableCommands` aggregated across pages.
 
 ### Exit behavior
 
