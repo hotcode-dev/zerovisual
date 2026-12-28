@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:6380e13df77b09d63bf8e5fb451ef90a1bd870a0df86e36339cd4fe029e5c573",
+  "pageVersion": "sha256:9e64e12c3840435455c031327c2bdad9c6da31507346771a528aa3830be9a18f",
   "claims": [
     {
       "id": "claim_d6760781840549b592b2a08903c2de6e",
@@ -14,27 +14,23 @@
     },
     {
       "id": "claim_a48bd7f7a53048daa663e0eb255fff70",
-      "statement": "The Vitest suite runs tests/**/*.test.ts in the node environment with globals, importing modules directly from ../../src/ so unit tests exercise the source tree rather than the built dist; shared fixtures live in tests/helpers/ (read-repo-file, make-png, tmp-dir, css-rule-body, extract-function-source), unit tests pair core-module specs with drift guards pinning docs/README/package surfaces against the code, and integration tests drive runRegressionCommand, runDesignQaCommand, and runEstimateCommand plus ZeroVisualReporter aggregation against TriagePayloadSchema — including the fail-loud guards of #107/#109: regression rejects with '[ZeroVisual] --input path does not exist: <dir>' when the input dir is missing (writing no payload or artifacts), design-qa rejects with '[ZeroVisual] design-qa: failed to navigate to <url> (<reason>) — audit aborted' after both goto attempts on an unreachable URL, and design-qa rejects with '[ZeroVisual] --penpot path does not exist: <path>' (or the --designMd variant) when an explicitly passed design-input file is missing, before any browser launch (writing no payload or artifacts); the omitted --designMd auto-discovery fallback stays unchanged (no DESIGN.md candidate → no drift check, exit 0). vitest.config.ts passes the root tsconfig.json verbatim as esbuild.tsconfigRaw so web/ files transform without per-file tsconfig resolution.",
+      "statement": "The Vitest suite runs tests/**/*.test.ts in the node environment with globals, importing modules directly from ../../src/ so unit tests exercise the source tree rather than the built dist; shared fixtures live in tests/helpers/ (read-repo-file, make-png, tmp-dir, css-rule-body, extract-function-source), unit tests (~48 files) pair core-module specs with drift guards pinning docs/README/package surfaces against the code — including tests/unit/prestart-script.test.ts, which pins the .zerofactory/prestart.sh worktree pre-start script (static source guards plus executed scenarios: cached path, copy-from-main hydration, lockfile drift → npm ci, baseline-failure tail, exit-78 hard gates) — and integration tests drive runRegressionCommand, runDesignQaCommand, and runEstimateCommand plus ZeroVisualReporter aggregation against TriagePayloadSchema. cli-commands.test.ts pins the fail-loud guards of #107/#109 (missing --input dir, unreachable --url after both goto attempts, missing explicit --penpot/--designMd file — all writing no payload/artifacts; omitted --designMd auto-discovery stays clean) and, since #111, the multi-URL site-wide audit: two URLs in one run produce one FailureEntry per page with page-scoped artifacts and aggregated counts; a single --url stays byte-for-byte backward compatible; one unreachable URL among valid targets exits non-zero naming every failed URL while valid pages' payload/artifacts are still written; the multi-target --json shape carries pages[] + totalViolations and drops top-level url/viewports; testIds stay unique on slug collisions; comma-containing URL segments are rejected loudly; repeated --url flags are atomic; a present-but-empty --url throws a distinct message; duplicate URLs collapse to the single-target format. vitest.config.ts passes the root tsconfig.json verbatim as esbuild.tsconfigRaw so web/ files transform without per-file tsconfig resolution.",
       "evidence": [
+        {
+          "resource": "repo://.zerofactory/prestart.sh",
+          "version": "repo-file-v1:sha256:50902350f487c4493966ec58794b8332d5229bd069d080535089fd0d6e4965b2"
+        },
         {
           "resource": "repo://tests/helpers/read-repo-file.ts",
           "version": "repo-file-v1:sha256:6cd7028c50ee878d4f4d48a76666f957cdf6371efe680f8fe5c52cc37b1e3307"
         },
         {
-          "resource": "repo://tests/integration/cli-commands.test.ts",
-          "version": "repo-file-v1:sha256:9ecc6537f00f7ca0aa936ba071b66448eb3566826c125231aa0fa582219d590a"
+          "resource": "repo://tests/integration/cli-commands.test.ts#L435-L735",
+          "version": "repo-lines-v1:sha256:8657c3d6dbc3bb6ac27012cccacf5a2e48ac6099d6c4c8b6e11ecef710248052:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlYzFhN2FhY2ZhZmM3M2MyYjcxNzVkYTU1MmU3NTY2NTM1ZTdkNjUwYzMxNGM1Yjc1YzA1N2Y0YTA4YWRjNGQyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmNmY1YjQwYjE1ODQ1N2QxNzg2NGYyMTc5MDc4NmRkNWEyZWNkYjY0YjY2YTY1MWY3ODhkNGUyNWNkMzMwM2QyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJiMTY0OGJjMmFhMjg5ZDZjNmM3MGZkNmYyMTJmNThkMDA1OWJmMzI1MzFlNGE0NTNkZTc3NjYzMjk2ZmQxNTMwIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         },
         {
-          "resource": "repo://tests/integration/cli-commands.test.ts#L320-L432",
-          "version": "repo-lines-v1:sha256:5865f893cd8fb4f593cae3e83496d80c27e274ceafe2cb9a7575c896d8c4096b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlMGYxNDcwMzZmN2ZlMDRhZWRhMjQ1MzkzOWI3MTc4NWE0OGYxZTBiYmNjYWRiZjRiYTRmODA4NzY5MjQ0YTZlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIyMmQxMWNhZjQzZTk3ZWYzNjllNmJlZWQxYTI2OGJkMDU4MzhmMjliOWRkMjU0YmY2OWJhNjQ4ODQxNDcyMzRhIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIwMzQ4ZDQyMTZiOTg2NDRhYTk3OGFlYWRmZjU0ZTdiYTkyOTA4MDg4ZDliNmFmMTJjYTBmYWI0YWVmZjE0ZDYyIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MiwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJkODE3ZmJiNzNjOTJiMzZkNWU0ODk2ZmY1MWMxYjU4ZWVjMzMwYmJlOTYxYmEwNWZjNjIwNWY4NjdlYTFiY2Y2In0"
-        },
-        {
-          "resource": "repo://tests/integration/reporter-aggregation.test.ts",
-          "version": "repo-file-v1:sha256:61310228f4dd9d2362e82fbd20bf65c7a9f77ab273d454efdbf6e2c0aadc8bf5"
-        },
-        {
-          "resource": "repo://tsconfig.json#L20-L20",
-          "version": "repo-lines-v1:sha256:ba003ed62323e0f6485ec870732ec5e7d3050cc1bca3365bcc58b6da38bd7119:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmEwMDNlZDYyMzIzZTBmNjQ4NWVjODcwNzMyZWM1ZTdkMzA1MGNjMWJjYTMzNjViY2M1OGI2ZGEzOGJkNzExOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmEwMDNlZDYyMzIzZTBmNjQ4NWVjODcwNzMyZWM1ZTdkMzA1MGNjMWJjYTMzNjViY2M1OGI2ZGEzOGJkNzExOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjA4MTc2MTkzMGY4NTMyYzg4ODFjNzEyYmYyNmU4NDQ5NDc1ZmFmZjBhNDM2ZDFhMjBkMTIwOWI1NTBkNmViMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTM3NTBmNTUyYzg4MWE1MWRmOTkzYThjMzI2ZWM5YjY0YmNhMWFkMDYyZmFjMjBmZGZmZTA3MWJlYjgzYmUyZCJ9"
+          "resource": "repo://tests/unit/prestart-script.test.ts",
+          "version": "repo-file-v1:sha256:1df0dcc63e7c5067fbc1ee0141a6c44411144dc207752122dab4e4d6e59b8086"
         },
         {
           "resource": "repo://vitest.config.ts#L15-L25",
@@ -95,6 +91,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-27T22:21:58.819Z"
+    "at": "2026-12-28T22:22:11.927Z"
   }
 }

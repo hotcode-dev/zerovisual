@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:fb841d489be01dff968080c73f18ae0a230f09364e91d7c1e95db7b87a122c68",
+  "pageVersion": "sha256:395dc7837a862b4176b12836f983bf0024521a52f227f96b3f9fa9e94c961837",
   "claims": [
     {
       "id": "claim_20662bd1cc9d46b0a760bb49dca9451e",
@@ -42,19 +42,23 @@
     },
     {
       "id": "claim_db843f799bc2486db0ec6c872f3ab5f1",
-      "statement": "The design-qa command audits a required --url at two fixed viewports (Desktop 1440x900, Mobile 390x844), optionally diffs against DESIGN.md and Penpot tokens, and writes a single-FailureEntry design-qa-ready.json with all heuristic violations aggregated in designContext. It fails loudly before any audit work in two cases: a total navigation failure — the URL still will not load after both the 'load' and 'domcontentloaded' attempts — throws '[ZeroVisual] design-qa: failed to navigate to <url> (<reason>) — audit aborted'; and an explicitly passed --penpot or --designMd file that does not exist throws '[ZeroVisual] --penpot path does not exist: <path>' (or the --designMd variant), guarded before any mkdir or browser launch (since #109, mirroring the regression --input contract). In both cases no design-qa-ready.json is written and no artifacts are created, so a false-green or false-clean audit can no longer pass CI gates (previously both only warned/continued or silently skipped). Omitting --designMd is unchanged: DESIGN.md is auto-discovered and when no candidate exists the drift check is skipped and the audit exits 0.",
+      "statement": "The design-qa command audits one or more --url targets (a single URL, a comma-separated list, or repeated --url flags whose entries are atomic and never split on commas; segments are trimmed, deduplicated, and validated as parseable absolute URLs) at two fixed viewports (Desktop 1440x900, Mobile 390x844) in one browser lifecycle (since #111). Each target receives a unique design-qa-<url-slug> testId (numeric suffixes on collision), one FailureEntry per page is written to design-qa-ready.json only when at least one page succeeded, and per-page Penpot/DESIGN.md deltas are diffed against each page's own computed styles. It fails loudly before any audit work when an explicitly passed --penpot or --designMd file does not exist, throwing '[ZeroVisual] --penpot path does not exist: <path>' (or the --designMd variant), guarded before any mkdir or browser launch (since #109, mirroring the regression --input contract). Navigation failure: a single target that still will not load after both the 'load' and 'domcontentloaded' attempts throws '[ZeroVisual] design-qa: failed to navigate to <url> (<reason>) — audit aborted' and writes nothing; a multi-target run records the failed page, continues auditing the remaining targets, then exits non-zero naming every failed URL joined '; ' — successful pages' payload and artifacts are already on disk, so a partial run can never be a false green. An unparseable --url segment throws '[ZeroVisual] design-qa: invalid --url target (not a parseable absolute URL): <segment>' and a present-but-empty --url throws 'Invalid --url: no targets after parsing'. Omitting --designMd is unchanged: DESIGN.md is auto-discovered and when no candidate exists the drift check is skipped and the audit exits 0.",
       "evidence": [
         {
-          "resource": "repo://src/cli/commands/design-qa.ts#L112-L120",
-          "version": "repo-lines-v1:sha256:961b6e9b8eb9d8f1f03256df7467a90225c02ecbf8e0889073f59edddcf58aad:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjlhN2U2NTA0NzRhZWY0ZTlmODUwMjQwZjkzODMzOTA3M2IxZGM5NDE1ODY5MjQ2YzlhYzk2ZDc4N2RkNjRkMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWI2MmY2MGQ4NTkwYTU3OWNmNDZmOGQ2NzM3OGM0YzU3MmI5NjJjZWNjZGI5MGM3YTVmN2I0MmI5NjA3ODJhNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGZlMDEyZDFmNTE4NDI0ZjYwZTU0ZGRjMDNiMTA3Y2EwNzE1YjQ1MDYxMzhmYjAyNjBiNjA1YzQwMjU3OWFjOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDY5YTI0MmEwOGZhYmJlMDczOWNkMmRjNWFmN2UxN2Q2ODBkOTQyOTNhMzk3N2ZlNWI1ZmY2NTlkMDQ0ZWYwNyJ9"
+          "resource": "repo://src/cli/commands/design-qa.ts#L115-L130",
+          "version": "repo-lines-v1:sha256:abb5556bade2253ee6d932779924e117107ace169d75f20539173b54aa2afc37:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiYThlNGRlMDcwOWI1ODA4YWQzNzMyNTYxNjgxZmJkNDEyN2Q1YTRmODgyODgzNjJkNzViNTQxYzMyZDlkNmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI1MmQzMjFmMDRhYWYzYWZlMjE2ODAyNmE4MmYwNTFlMDVkYmIxMDk3NTE0MzJlNTUwY2YxNzFmNzE2NjYxYjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZmZjQ5YjJmNDE1N2EzODdjYmQzNTFiYWRlZTAwZGQyZGZlN2U1ZDRhYTAyYzg4MzlmMTk1NmViZjFiNDhkYTYifQ"
         },
         {
-          "resource": "repo://src/cli/commands/design-qa.ts#L237-L255",
-          "version": "repo-lines-v1:sha256:b0bd3593f2a860c49e755135dadd56046ce0d9a6d767779bd8fac574921ecec5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQwOGNhMGVjNGVjYTEwZjhkOWZlY2MxM2NmOWU1ODZlNzU3Yzg5MTQ2ZjMxM2QwYWFiMDExNzJmNjc2NjUzNjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiNTRlZjk3ODQ4ODVlZTlhNTg0MzJjMzI0MGYyYTc0MDBlNTExYzhjYzVmNzNiYTg3ZWE2MDBjZjhiN2JkYTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRhMTY5ODQzYzk4ZWM2MjJlYjI2OWIzYThjMzM5M2NlZjM3NDdmMThiNjA3YmI1OWQwZGIzMzE2MTYzNzliOGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhjYTU4MmEzZDM1OThiMzE0YjY4OTcyMGE2YjgyMjI2NjVlZjFlOTFkYTdkYjBkZTQxZWE2NTBjOTY1ZTkwMzAifQ"
+          "resource": "repo://src/cli/commands/design-qa.ts#L203-L260",
+          "version": "repo-lines-v1:sha256:09a339e50a98aac7c0d49b32c5cc0e8adab7a3786a78558ab77b220bb969a22d:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIwN2VjY2I1M2UzYWFjZTY4YzExNDIyMWYxZmY2ZjEzYTgzOWVkZmRiN2JkZjM1NzJkZjM5YjQ1YTIzMTFjZGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc2NjNkYjhjMmE5NzZjZmZmZjM0ZTY5NDRkYWZiMTg0OGNiMTkzMWI4YmM1MzljZjc4YTg0OWE2MjgxMzA3OWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI3NjQyZjhiYWJmNjk1ZTEzODIzYTg1N2Y3ZWMyODY3OTEzMDEwYTRlNzZmZWFkZDkxOTE1MDZkOWQ2ZjhjNWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlZGExNjNmZjMxNThhMTdiOWY1NzkwMzZiNzA3ZTVhMmEzYzc3ODEwOGNmZWE3Zjg0ZjYwNmQyNGNjMWJmNWYifQ"
         },
         {
-          "resource": "repo://src/cli/commands/design-qa.ts#L47-L68",
-          "version": "repo-lines-v1:sha256:0065d8d62fab2dcc41e530e9830f1468cdc4a70ad7560705cb8c04d0de69404f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4YTQ0ZmZiMDVlODU4NjI2OWY1ZWFlNGQ3NGNhMjk3YjA1OGRmZGY4NTUzMjFhNzkzMTcwODZjNDA0M2M1NjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImViZmMyZTk3ZDZkOWM0MzIyMThmMzcxYTgxODc4ZTQxODZhNGEyZWQ2ZTkyMzhlZjhiZDZiNTEzMmNiMjhiNGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgzMjIyNjNlZDZiNGZjZjRhN2UzMjIxYzhkMWNiNzUwMDUzOWFkMjNkMDJlMjNiNTkwZDE4ZjJkMWI4NmJjMTYifQ"
+          "resource": "repo://src/cli/commands/design-qa.ts#L392-L505",
+          "version": "repo-lines-v1:sha256:05dda379b15be40771b9cbd0cae6b7c14e21ed3de271fea6d413979af51af850:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI0ZTA0ZTNmNzlmMzY2NzNiNzM4MWJkYWVlYzQ5M2MxMDU3MDM1MTIyZTVhOGZjNWRhMmRmMWU0ZDg1ZDZiOTc4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI4NGQ0Mjc5NjU3OWRjYjhlMGViZGM4ZTdjOTE5N2NhYmJlNDNjYWEwYjI2ZjhlODBmZGIyY2UzNGMyZGUxMzljIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIyY2NhOWE0NzE1ZGVhYThjMzA5ZjA2MGQ5MjliYTA1NmMzMGUyNWI0YmM3MTdkNTE3YmE1NzZmN2YyNWUzNzlmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJhNjNjNmNkZTU5OTMxOWNhZGM0NmY5NDE1ODQ0MTc5ZDQ0MGU3MGE3Nzk2MzAzNzY4YzIzYzhjOTRhNjFjOWIzIn0"
+        },
+        {
+          "resource": "repo://src/cli/commands/design-qa.ts#L79-L105",
+          "version": "repo-lines-v1:sha256:9d7ace658553bfa753f81b7c8a0d44e4eadf193f755fa66960ff295291ec5c85:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0N2Y3NzAwYTQyZTc3NDA3MWJhOWZkZGE2NzNkZmU1MTBlZmJlY2Q0NWZhODhlMGMwMDJiN2ViYmVlNjFiM2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM2NDIyOTc4OTkwYjgyNWY1NzgwZjgxZmE2ZmQ0ZTlkMzA1MmQ2NTg4MmU2ZGVkYWZhOTJkNDY4ZDU3Nzg2ODgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVjNjQxMmRlMTM5MDQyODc2ODdjMjc0YzFjY2I5NWI4MjA1OWNhYjgxYzViMWY1YWZkMTAxYjM0ZWJkZDQ5ZTUifQ"
         }
       ]
     },
@@ -161,6 +165,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-27T22:21:58.819Z"
+    "at": "2026-12-28T22:22:11.927Z"
   }
 }

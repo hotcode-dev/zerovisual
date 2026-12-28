@@ -6,7 +6,7 @@ tags: [quickstart, cli, commands, conventions, routing]
 openwiki_generated: true
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-27T22:21:58.819Z
+    at: 2026-12-28T22:22:11.927Z
 sources:
   - id: openwiki-source-5b54a58d1b51cd490b0e7162
     resource: repo://package.json
@@ -20,7 +20,7 @@ sources:
     resource: repo://src/cli/version.ts
   - id: openwiki-source-d1fbef09192ffbab6eff0bc2
     resource: repo://src/index.ts
-generated: { by: 'hermes', at: '2026-12-27T22:21:58.819Z' }
+generated: { by: 'hermes', at: '2026-12-28T22:22:11.927Z' }
 ---
 
 # Quickstart & Task Routing
@@ -46,22 +46,22 @@ Built to `dist/cli/index.js`, exposed as two npm bins (`zerovisual`, `zerovisual
 
 ```
 zerovisual regression [--input ./test-results] [--output DIR|FILE.json] [--provider openai|anthropic|gemini|local|qwen|gemma|llama|mistral|deepseek] [--lowTokenMode] [--padding 32] [--json]
-zerovisual design-qa --url <url> [--penpot <svg|json>] [--designMd <path>] [--maxCrops 4] [--output DIR] [--provider ...] [--json]
+zerovisual design-qa --url <url>[,<url2>,...] [--penpot <svg|json>] [--designMd <path>] [--maxCrops 4] [--output DIR] [--provider ...] [--json]
 zerovisual optimize <file-or-dir> [--output PATH] [--provider anthropic] [--quality 80] [--json]
 zerovisual estimate --width <w> --height <h> [--provider anthropic] [--lowTokenMode] [--json]
 ```
 
-Outputs: `triage-ready.json` (regression/reporter) and `design-qa-ready.json` (design-qa), both Zod-validated against `TriagePayloadSchema`; WebP artifacts under `<output>/artifacts/`. Regression's `--output` also accepts an exact `.json` file path — the payload is written there and artifacts land under `<dirname>/artifacts/`. Since #107/#109, `regression` and `design-qa` fail loudly (non-zero exit) when they cannot run — a missing `--input` directory, an unreachable `--url`, or a missing explicit `--penpot`/`--designMd` file — instead of silently reporting success; an existing-but-empty input dir and an omitted `--designMd` (no DESIGN.md candidate → drift check skipped) remain genuine clean results, so CI can no longer get a false green or false-clean audit from a check that never ran.
+Outputs: `triage-ready.json` (regression/reporter) and `design-qa-ready.json` (design-qa), both Zod-validated against `TriagePayloadSchema`; WebP artifacts under `<output>/artifacts/`. Regression's `--output` also accepts an exact `.json` file path — the payload is written there and artifacts land under `<dirname>/artifacts/`. Since #111, `design-qa --url` accepts one or more targets — a comma-separated list or repeated `--url` flags (each repeated entry is atomic, so a URL containing a comma must use repeated flags) — audited in one browser run with one `FailureEntry` per page and page-scoped artifacts; the multi-target `--json` shape adds `pages[]` + `totalViolations` and drops the top-level `url`/`viewports`, while a single `--url` stays byte-for-byte backward compatible. If any target fails to navigate, the run exits non-zero naming every failed URL (joined `"; "`) — successful pages' payload and artifacts are already written, and an all-failed run writes nothing. Since #107/#109, `regression` and `design-qa` fail loudly (non-zero exit) when they cannot run — a missing `--input` directory, an unreachable `--url`, or a missing explicit `--penpot`/`--designMd` file — instead of silently reporting success; an existing-but-empty input dir and an omitted `--designMd` (no DESIGN.md candidate → drift check skipped) remain genuine clean results, so CI can no longer get a false green or false-clean audit from a check that never ran.
 
 ## Where to read, by concern
 
-| Concern                                                                             | Wiki page                       | Source                                                                                      |
-| ----------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------- |
-| Core engine, provider tile math, diff detection, image optimization, DOM capture    | [architecture](architecture.md) | `src/core/`                                                                                 |
-| Design-QA linter (26 rules, AI-slop detection), DESIGN.md/Penpot/DTCG token diffing | [architecture](architecture.md) | `src/core/heuristic-linter.ts`, `src/core/design-md-parser.ts`, `src/core/penpot-parser.ts` |
-| CLI commands, Playwright reporter, test fixture, data flow and invariants           | [architecture](architecture.md) | `src/cli/`, `src/reporter/`                                                                 |
-| Docs site, TokenCalculator, BenchmarkExplorer, bundled agent skills                 | [operations](operations.md)     | `web/`, `skills/`                                                                           |
-| Tests, benchmark harness, precommit gate, build entries                             | [operations](operations.md)     | `tests/`, `benchmark/`, `vitest.config.ts`, `tsup.config.ts`, `.zerofactory/precommit.sh`   |
+| Concern                                                                             | Wiki page                       | Source                                                                                                                |
+| ----------------------------------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Core engine, provider tile math, diff detection, image optimization, DOM capture    | [architecture](architecture.md) | `src/core/`                                                                                                           |
+| Design-QA linter (26 rules, AI-slop detection), DESIGN.md/Penpot/DTCG token diffing | [architecture](architecture.md) | `src/core/heuristic-linter.ts`, `src/core/design-md-parser.ts`, `src/core/penpot-parser.ts`                           |
+| CLI commands, Playwright reporter, test fixture, data flow and invariants           | [architecture](architecture.md) | `src/cli/`, `src/reporter/`                                                                                           |
+| Docs site, TokenCalculator, BenchmarkExplorer, bundled agent skills                 | [operations](operations.md)     | `web/`, `skills/`                                                                                                     |
+| Tests, benchmark harness, precommit gate, worktree pre-start, build entries         | [operations](operations.md)     | `tests/`, `benchmark/`, `vitest.config.ts`, `tsup.config.ts`, `.zerofactory/precommit.sh`, `.zerofactory/prestart.sh` |
 
 ## Conventions agents should know
 
