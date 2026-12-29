@@ -5,7 +5,7 @@ import sharp from 'sharp';
 import { makePng } from '../helpers/make-png.js';
 import { removeIfExists } from '../helpers/tmp-dir.js';
 import { runRegressionCommand } from '../../src/cli/commands/regression.js';
-import { runDesignQaCommand } from '../../src/cli/commands/design-qa.js';
+import { runDesignQaCommand, designQaCommand } from '../../src/cli/commands/design-qa.js';
 import { runEstimateCommand } from '../../src/cli/commands/estimate.js';
 import { TriagePayloadSchema } from '../../src/core/schema.js';
 
@@ -731,5 +731,453 @@ describe('ZeroVisual CLI Commands Integration', () => {
       expect(lines.every(l => !l.includes('page(s)'))).toBe(true);
       logSpy.mockRestore();
     });
+  });
+
+  describe('runDesignQaCommand site-wide crawl discovery (Increment 2)', () => {
+    // A violation-producing element so the audit loop emits heuristic violations
+    // + clustered crops (same shape as the Increment 1 mock).
+    const crawlViolationEl = {
+      selector: 'button#cta',
+      tagName: 'button',
+      isInteractive: true,
+      computedStyles: {
+        color: 'rgb(255, 255, 255)',
+        backgroundColor: 'rgb(0, 102, 204)',
+        padding: '13px',
+        fontSize: '16px',
+        lineHeight: '24px'
+      },
+      boundingBox: { x: 50, y: 50, width: 36, height: 36 }
+    };
+
+    /**
+     * Mock browser for crawl runs. Unlike the Increment 1 makeMock, pages also
+     * expose `content()` (used by the default browser-backed fetcher) and record
+     * every created page + its `close` spy so the page-leak contract is
+     * assertable (review Major #1). `violations` defaults to [crawlViolationEl];
+     * pass [] to skip crop computation for large (cap) graphs.
+     */
+    function makeCrawlMock(opts: {
+      screenshot: Buffer;
+      failUrls?: Set<string>;
+      contentByPage?: Record<string, string>;
+      contentThrows?: Set<string>;
+      violations?: any[];
+    }) {
+      const createdPages: { close: ReturnType<typeof vi.fn>; getUrl: () => string }[] = [];
+      const violations = opts.violations ?? [crawlViolationEl];
+      const browser = {
+        newPage: async () => {
+          let lastUrl = '';
+          const close = vi.fn(async () => {});
+          createdPages.push({ close, getUrl: () => lastUrl });
+          return {
+            goto: async (url: string) => {
+              lastUrl = url;
+              if (opts.failUrls?.has(url)) throw new Error('net::ERR_CONNECTION_REFUSED');
+            },
+            content: async () => {
+              if (opts.contentThrows?.has(lastUrl)) throw new Error('content() failed');
+              return opts.contentByPage?.[lastUrl] ?? '<html><body></body></html>';
+            },
+            evaluate: async (_fn: any, args: any) => {
+              if (args?.selector !== undefined) {
+                return {
+                  resolvedSelector: 'body',
+                  tagName: 'body',
+                  computedStyles: { display: 'block' },
+                  boundingBox: { x: 0, y: 0, width: 800, height: 600 }
+                };
+              }
+              return violations;
+            },
+            locator: () => ({
+              first: () => ({ ariaSnapshot: async () => '- region "Main Content"' }),
+              ariaSnapshot: async () => '- region "Main Content"'
+            }),
+            screenshot: async () => opts.screenshot,
+            close
+          };
+        },
+        close: async () => {}
+      };
+      return { browser, createdPages };
+    }
+
+    /** Fake injected DiscoveryFetcher (hermetic — no browser, no network). */
+    function makeCrawlFetcher(opts: { html?: Record<string, string | null>; sitemap?: Record<string, string | null> }) {
+      const html = opts.html ?? {};
+      const sitemap = opts.sitemap ?? {};
+      return {
+        fetchHtml: vi.fn(async (url: string) => html[url] ?? null),
+        fetchSitemap: vi.fn(async (url: string) => sitemap[url] ?? null)
+      };
+    }
+
+    /** Pull the single JSON object out of captured console.log calls. */
+    function jsonOut(logSpy: ReturnType<typeof vi.spyOn>) {
+      const line = logSpy.mock.calls.map(c => String(c[0])).find(l => l.trim().startsWith('{'));
+      expect(line).toBeDefined();
+      return JSON.parse(line!);
+    }
+
+    it('crawls a 2-level link graph: one FailureEntry per page, per-page artifacts, pages[] + discovery in --json (AC1)', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser } = makeCrawlMock({ screenshot });
+      const fetcher = makeCrawlFetcher({
+        html: {
+          'http://root.test': '<a href="/about">About</a><a href="/pricing">Pricing</a>',
+          'http://root.test/about': '<a href="/team">Team</a>',
+          'http://root.test/pricing': '<html></html>'
+        }
+      });
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      const payload = await runDesignQaCommand({
+        url: 'http://root.test',
+        crawlDepth: 2,
+        crawlFetcher: fetcher,
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        json: true,
+        browserInstance: browser as any
+      });
+
+      // seed (hop 0), /about + /pricing (hop 1), /team (hop 2 via /about)
+      expect(payload.failures).toHaveLength(4);
+      expect(payload.failures.map(f => f.filePath)).toEqual([
+        'http://root.test',
+        'http://root.test/about',
+        'http://root.test/pricing',
+        'http://root.test/team'
+      ]);
+      // per-page artifacts written for every discovered page
+      const artifacts = fs.readdirSync(path.join(cliOutputDir, 'artifacts'));
+      for (const f of payload.failures) {
+        const prefix = `${f.testId}-`;
+        expect(artifacts.some(a => a.startsWith(prefix) && a.endsWith('-desktop.webp'))).toBe(true);
+        expect(artifacts.some(a => a.startsWith(prefix) && a.endsWith('-mobile.webp'))).toBe(true);
+      }
+      const out = jsonOut(logSpy);
+      expect(out.pages).toHaveLength(4);
+      expect(out.discovery).toEqual({ source: 'crawl', depth: 2, discoveredCount: 4, capped: false });
+      logSpy.mockRestore();
+    });
+
+    it('sitemap path end-to-end: audit set = seeds ∪ same-origin locs; fetchHtml never called (AC2/AC3)', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser } = makeCrawlMock({ screenshot });
+      const fetcher = makeCrawlFetcher({
+        sitemap: {
+          'http://root.test/sitemap.xml':
+            '<urlset><url><loc>http://root.test/a</loc></url><url><loc>http://root.test/b</loc></url>' +
+            '<url><loc>http://other.test/x</loc></url></urlset>'
+        }
+      });
+
+      const payload = await runDesignQaCommand({
+        url: 'http://root.test',
+        crawlDepth: 1,
+        crawlFetcher: fetcher,
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        browserInstance: browser as any
+      });
+
+      // cross-origin http://other.test/x is never audited; seed first
+      expect(payload.failures.map(f => f.filePath)).toEqual([
+        'http://root.test',
+        'http://root.test/a',
+        'http://root.test/b'
+      ]);
+      expect(fetcher.fetchHtml).not.toHaveBeenCalled();
+    });
+
+    it('duplicate hrefs across pages collapse to exactly one FailureEntry per distinct URL (AC3)', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser } = makeCrawlMock({ screenshot });
+      const fetcher = makeCrawlFetcher({
+        html: {
+          'http://root.test': '<a href="/shared">s</a><a href="/only">o</a>',
+          'http://root.test/shared': '<a href="/only">dup</a>', // /only already discovered
+          'http://root.test/only': '<html></html>'
+        }
+      });
+
+      const payload = await runDesignQaCommand({
+        url: 'http://root.test',
+        crawlDepth: 2,
+        crawlFetcher: fetcher,
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        browserInstance: browser as any
+      });
+
+      expect(payload.failures).toHaveLength(3);
+      expect(payload.failures.map(f => f.filePath)).toEqual([
+        'http://root.test',
+        'http://root.test/shared',
+        'http://root.test/only'
+      ]);
+    });
+
+    it('capped run reports capped:true + discoveredCount in --json (AC4)', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      // 40 candidate links; no violations -> fast, no crop computation.
+      const links = Array.from({ length: 40 }, (_, i) => `<a href="/p${i}">p${i}</a>`).join('');
+      const { browser } = makeCrawlMock({ screenshot, violations: [] });
+      const fetcher = makeCrawlFetcher({ html: { 'http://root.test': links } });
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      const payload = await runDesignQaCommand({
+        url: 'http://root.test',
+        crawlDepth: 1,
+        crawlFetcher: fetcher,
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        json: true,
+        browserInstance: browser as any
+      });
+
+      expect(payload.failures).toHaveLength(25); // DEFAULT_DISCOVERY_MAX_PAGES, FULL set incl. seed
+      const out = jsonOut(logSpy);
+      expect(out.discovery).toEqual({ source: 'crawl', depth: 1, discoveredCount: 25, capped: true });
+      expect(out.pages).toHaveLength(25);
+      logSpy.mockRestore();
+      // 25-page audit (~50 viewport renders) is inherently heavier than the
+      // 1-3 page tests; give it headroom under full-suite parallel load.
+    }, 30000);
+
+    it('invalid crawlDepth (0, -1, NaN, non-integer) throws the pinned error before any side effect (AC6)', async () => {
+      // guardTripBrowser: if the command ever reaches the browser, this throws loudly.
+      const guardTripBrowser = {
+        newPage: async () => {
+          throw new Error('guardTripBrowser: browser must not be reached for an invalid --crawl');
+        },
+        close: async () => {}
+      };
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+      for (const bad of [0, -1, Number.NaN, 1.5]) {
+        await expect(
+          runDesignQaCommand({
+            url: 'http://root.test',
+            crawlDepth: bad,
+            outputDir: cliOutputDir,
+            provider: 'openai',
+            browserInstance: guardTripBrowser as any
+          })
+        ).rejects.toThrow(
+          '[ZeroVisual] design-qa: invalid --crawl value: must be a positive integer (link hops, e.g. --crawl 2)'
+        );
+        // No artifacts dir, no payload, no stdout for the invalid value.
+        expect(fs.existsSync(path.join(cliOutputDir, 'artifacts'))).toBe(false);
+        expect(fs.existsSync(path.join(cliOutputDir, 'design-qa-ready.json'))).toBe(false);
+      }
+      expect(logSpy).not.toHaveBeenCalled();
+      logSpy.mockRestore();
+    });
+
+    it('explicit run (crawlDepth unset) never invokes an injected crawlFetcher (AC5)', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser } = makeCrawlMock({ screenshot, violations: [] });
+      const throwingFetcher = {
+        fetchHtml: vi.fn(() => {
+          throw new Error('fetchHtml must not run on an explicit (no --crawl) run');
+        }),
+        fetchSitemap: vi.fn(() => {
+          throw new Error('fetchSitemap must not run on an explicit (no --crawl) run');
+        })
+      };
+
+      const payload = await runDesignQaCommand({
+        url: ['http://alpha.test', 'http://beta.test'],
+        crawlFetcher: throwingFetcher as any, // present but MUST be unused
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        browserInstance: browser as any
+      });
+
+      expect(payload.failures).toHaveLength(2);
+      expect(throwingFetcher.fetchHtml).not.toHaveBeenCalled();
+      expect(throwingFetcher.fetchSitemap).not.toHaveBeenCalled();
+    });
+
+    it('default browser-backed fetcher renders via content() and closes every page on success (review Major #1)', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser, createdPages } = makeCrawlMock({
+        screenshot,
+        violations: [],
+        contentByPage: { 'http://root.test': '<a href="/about">About</a>' }
+      });
+      // Stub global fetch so the default fetchSitemap returns null (no sitemap -> BFS),
+      // keeping this test hermetic (no real network).
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => ({ ok: false, text: async () => '' }))
+      );
+      try {
+        const payload = await runDesignQaCommand({
+          url: 'http://root.test',
+          crawlDepth: 1,
+          // NO crawlFetcher -> the default browser-backed fetcher is built
+          outputDir: cliOutputDir,
+          provider: 'openai',
+          browserInstance: browser as any
+        });
+        // content() drove discovery: /about was found -> 2 pages audited
+        expect(payload.failures.map(f => f.filePath)).toEqual(['http://root.test', 'http://root.test/about']);
+        // page-leak contract: every page created (discovery + audit) was closed
+        expect(createdPages.length).toBeGreaterThan(0);
+        for (const p of createdPages) {
+          expect(p.close).toHaveBeenCalled();
+        }
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('default browser-backed fetcher closes the page when rendering throws (no leak) (review Major #1)', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser, createdPages } = makeCrawlMock({
+        screenshot,
+        violations: [],
+        contentThrows: new Set(['http://root.test']) // content() throws for the seed
+      });
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => ({ ok: false, text: async () => '' }))
+      );
+      try {
+        const payload = await runDesignQaCommand({
+          url: 'http://root.test',
+          crawlDepth: 1,
+          outputDir: cliOutputDir,
+          provider: 'openai',
+          browserInstance: browser as any
+        });
+        // content() threw -> fetchHtml returned null -> no links -> seed only
+        expect(payload.failures.map(f => f.filePath)).toEqual(['http://root.test']);
+        // The page whose content() threw (the first created = discovery page) was
+        // still closed — the finally/close contract prevents the leak.
+        expect(createdPages[0]!.close).toHaveBeenCalled();
+        for (const p of createdPages) {
+          expect(p.close).toHaveBeenCalled();
+        }
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('run() rejects repeated --crawl flags (string[]) with the pinned error (review nit #4)', async () => {
+      // citty collects repeated type:'string' flags into string[] at runtime;
+      // run() must fail loudly instead of degrading Number('2,3') -> NaN.
+      await expect(
+        (designQaCommand.run as any)({ args: { url: 'http://root.test', crawl: ['2', '3'] } })
+      ).rejects.toThrow(
+        '[ZeroVisual] design-qa: --crawl accepts a single value; repeated --crawl flags are not supported'
+      );
+    });
+
+    it('a 1-page crawl run with a failed audit navigation takes the multi "1 of 1 page(s)" shape (review round 1, optional nit)', async () => {
+      // Discovery yields exactly one page (no links); the audit navigation then
+      // fails. Crawl runs must NOT take the explicit single-target "audit
+      // aborted" path — they loud-fail with the multi-page shape instead,
+      // matching the --json/human-shape contract ("crawl runs always take the
+      // multi shape even when discovery yields one page").
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser } = makeCrawlMock({
+        screenshot,
+        violations: [],
+        failUrls: new Set(['http://root.test'])
+      });
+      const fetcher = makeCrawlFetcher({ html: { 'http://root.test': '<html></html>' } });
+
+      await expect(
+        runDesignQaCommand({
+          url: 'http://root.test',
+          crawlDepth: 1,
+          crawlFetcher: fetcher,
+          outputDir: cliOutputDir,
+          provider: 'openai',
+          json: true, // suppress the human discovery line; nothing else logs on this path
+          browserInstance: browser as any
+        })
+      ).rejects.toThrow(
+        '[ZeroVisual] design-qa: 1 of 1 page(s) failed to navigate: http://root.test (net::ERR_CONNECTION_REFUSED).'
+      );
+      // No payload written when the only page failed (loud-fail contract).
+      expect(fs.existsSync(path.join(cliOutputDir, 'design-qa-ready.json'))).toBe(false);
+    });
+
+    it('the crawl arg carries NO default, so explicit runs cannot silently trigger discovery (review nit #2)', () => {
+      const args = designQaCommand.args as Record<string, any>;
+      expect(args.crawl).toBeDefined();
+      expect(args.crawl.type).toBe('string');
+      // Unlike maxCrops (default: '4'), a default here would make args.crawl
+      // always defined -> every explicit run would trigger discovery + multi-shape.
+      expect(args.crawl.default).toBeUndefined();
+    });
+
+    it('human discovery line prints only for crawl runs and is suppressed under --json', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser } = makeCrawlMock({ screenshot, violations: [] });
+      const fetcher = makeCrawlFetcher({
+        html: { 'http://root.test': '<a href="/a">a</a>' }
+      });
+
+      // Non-JSON crawl run: discovery line present, multi "page(s)" summary present.
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+      await runDesignQaCommand({
+        url: 'http://root.test',
+        crawlDepth: 1,
+        crawlFetcher: fetcher,
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        browserInstance: browser as any
+      });
+      let lines = logSpy.mock.calls.map(c => String(c[0]));
+      expect(lines.some(l => l.includes('Site discovery (depth 1): source=crawl, 2 page(s) to audit'))).toBe(true);
+      expect(lines.some(l => l.includes('Design QA audit complete for 2 page(s)'))).toBe(true);
+      logSpy.mockRestore();
+
+      // JSON crawl run: discovery line suppressed; the JSON `discovery` field carries it.
+      removeIfExists(cliOutputDir);
+      const logSpy2 = vi.spyOn(console, 'log').mockImplementation(() => {});
+      await runDesignQaCommand({
+        url: 'http://root.test',
+        crawlDepth: 1,
+        crawlFetcher: fetcher,
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        json: true,
+        browserInstance: browser as any
+      });
+      lines = logSpy2.mock.calls.map(c => String(c[0]));
+      expect(lines.every(l => !l.includes('Site discovery'))).toBe(true);
+      expect(jsonOut(logSpy2).discovery).toBeDefined();
+      logSpy2.mockRestore();
+    });
+
+    it('capped human line reports the cap; uncapped run does not', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const links = Array.from({ length: 40 }, (_, i) => `<a href="/p${i}">p${i}</a>`).join('');
+      const { browser } = makeCrawlMock({ screenshot, violations: [] });
+      const fetcher = makeCrawlFetcher({ html: { 'http://root.test': links } });
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+      await runDesignQaCommand({
+        url: 'http://root.test',
+        crawlDepth: 1,
+        crawlFetcher: fetcher,
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        browserInstance: browser as any
+      });
+      const lines = logSpy.mock.calls.map(c => String(c[0]));
+      expect(
+        lines.some(l => l.includes('Site discovery (depth 1): source=crawl, 25 page(s) to audit (capped at 25)'))
+      ).toBe(true);
+      logSpy.mockRestore();
+      // 25-page audit headroom (see the capped JSON test above).
+    }, 30000);
   });
 });
