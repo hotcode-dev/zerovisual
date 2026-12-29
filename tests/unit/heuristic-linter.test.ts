@@ -295,6 +295,58 @@ describe('Deterministic UI Heuristic Linter', () => {
       expect(violations.find(v => v.rule === 'SIDE_TAB_BORDER')?.suggestedCommand).toBe('/impeccable distill');
     });
 
+    it('should not flag a soft box-shadow with a unitless-zero x-offset as a hard offset (false positive)', () => {
+      // '0 4px 8px' is offset-x 0, offset-y 4px, blur 8px — a soft elevation shadow, not a hard offset.
+      const violations = lintElementHeuristics({
+        selector: 'div.soft-card',
+        tagName: 'div',
+        computedStyles: {
+          boxShadow: '0 4px 8px rgba(99, 102, 241, 0.5)'
+        }
+      });
+      expect(violations.some(v => v.rule === 'DARK_GLOW')).toBe(false);
+    });
+
+    it('should flag a chromatic glow box-shadow written with unitless-zero offsets', () => {
+      // '0 0 12px' is offset-x 0, offset-y 0, blur 12px — a chromatic glow halo (blur >= 8, near-zero offsets).
+      const violations = lintElementHeuristics({
+        selector: 'div.glow-card',
+        tagName: 'div',
+        computedStyles: {
+          boxShadow: '0 0 12px rgba(139, 92, 246, 0.6)'
+        }
+      });
+      const glow = violations.find(v => v.rule === 'DARK_GLOW');
+      expect(glow).toBeDefined();
+      // Glow-branch evidence is 'box-shadow: ...'; the hard-offset branch would emit 'hard offset box-shadow: ...'.
+      expect(glow?.actual).toMatch(/^box-shadow: /);
+      expect(glow?.actual).not.toContain('hard offset');
+    });
+
+    it('should flag a chromatic glow box-shadow spelled with explicit px zeros (parser control)', () => {
+      const violations = lintElementHeuristics({
+        selector: 'div.glow-card-px',
+        tagName: 'div',
+        computedStyles: {
+          boxShadow: '0px 0px 12px rgba(139, 92, 246, 0.6)'
+        }
+      });
+      expect(violations.some(v => v.rule === 'DARK_GLOW')).toBe(true);
+    });
+
+    it('should still flag a true hard-offset shadow that uses a unitless-zero blur', () => {
+      // '4px 4px 0' is offset-x 4px, offset-y 4px, blur 0 — a neobrutalist hard offset; must still fire.
+      const violations = lintElementHeuristics({
+        selector: 'div.hard-card',
+        tagName: 'div',
+        computedStyles: {
+          boxShadow: '4px 4px 0 rgba(0, 0, 0, 0.9)'
+        }
+      });
+      const hard = violations.find(v => v.rule === 'DARK_GLOW' && v.actual.includes('hard offset box-shadow'));
+      expect(hard).toBeDefined();
+    });
+
     it('should detect NESTED_CARDS, ICON_TILE_STACK, BANNED_EYEBROW, and EMOJI_ICON', () => {
       const violations = lintElementHeuristics({
         selector: 'div.inner-feature-card',
