@@ -156,7 +156,7 @@ To prevent instruction dilution and prompt pollution, ZeroVisual maintains two s
 
 - **`skills/zerovisual-regression`:**
   - Role: Strict, forensic QA triage engineer.
-  - Output: Typed JSON matching `output.schema.json` (`verdict: "PASS" | "FAIL" | "ACCEPT_INTENTIONAL"`, `confidence`, `rootCause`, `affectedElements`).
+  - Output: Typed JSON matching `output.schema.json` (`verdict: "bug" | "intentional_change" | "flaky_subpixel_noise"`, `confidence`, `rootCause`, `affectedComponents`, `suggestedFix`, `crossViewportSummary`).
   - Rules: Never suggests speculative redesigns; only determines if visual change is a regression or intentional update.
 - **`skills/zerovisual-design-qa`:**
   - Role: Expert UI/UX engineering mentor.
