@@ -266,7 +266,7 @@ export async function auditPageHeuristics(
   const globalIgnores = opts.ignoreRules ?? [];
 
   const rawEvaluated = await page.evaluate(
-    ({ allowedProps, bgHelpers }) => {
+    ({ allowedProps, bgHelpers, interactiveTags }) => {
       const { getEffectiveBg, applyEffectiveBgFallback, rectToBBox, collectAccessibility, getCssSelector } =
         new Function(
           bgHelpers +
@@ -479,7 +479,7 @@ export async function auditPageHeuristics(
         return {
           selector: getCssSelector(el, { skipNgClasses: false, maxClasses: 2, specialCaseBodyHtml: false }),
           tagName: tag,
-          isInteractive: INTERACTIVE_TAGS.includes(tag) || el.getAttribute('role') === 'button',
+          isInteractive: interactiveTags.includes(tag) || el.getAttribute('role') === 'button',
           computedStyles: computed,
           effectiveBg,
           viewportWidth,
@@ -501,7 +501,10 @@ export async function auditPageHeuristics(
         };
       });
     },
-    { allowedProps: ALLOWED_STYLE_PROPS, bgHelpers: BROWSER_BG_HELPERS_JS }
+    // interactiveTags travels through the evaluate args (not a module-scope reference):
+    // Playwright serializes only the callback's source, so module bindings do not exist
+    // in the page realm (see the BROWSER_BG_HELPERS_JS note above).
+    { allowedProps: ALLOWED_STYLE_PROPS, bgHelpers: BROWSER_BG_HELPERS_JS, interactiveTags: INTERACTIVE_TAGS }
   );
 
   const elementsList = Array.isArray(rawEvaluated) ? rawEvaluated : [];
