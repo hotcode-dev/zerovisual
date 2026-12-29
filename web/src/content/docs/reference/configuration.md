@@ -126,7 +126,7 @@ npx zerovisual-optimize <input-path> [options]
 | Flag | Shorthand | Type | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `input` | *(Positional)* | `string` | *Required* | Path to an image file or directory of images to optimize. |
-| `--output` | `-o` | `string` | `undefined` | Output path for the optimized WebP file or directory. Defaults to `<filename>.optimized.webp`. |
+| `--output` | `-o` | `string` | `undefined` | Output path for the optimized WebP file or directory. For a single input the path is used as the exact output file — an existing regular file is overwritten in place, and a missing path gains a `.webp` suffix only when it lacks one; directory semantics (`<dir>/<filename>.optimized.webp`) apply when the path is an existing directory or the input contains multiple files. Defaults to `<filename>.optimized.webp`. |
 | `--provider` | `-p` | `string` | `'anthropic'` | Target vision provider (`openai`, `anthropic`, `gemini`, `local`, `qwen`, `gemma`, `llama`, `mistral`, `deepseek`). |
 | `--lowTokenMode` | | `boolean` | `false` | Enable aggressive token downscaling (e.g. 384×384 for Gemma/Gemini). |
 | `--quality` | `-q` | `number` | `80` | WebP compression quality (1-100). |

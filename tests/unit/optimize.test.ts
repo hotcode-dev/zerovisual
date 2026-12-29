@@ -116,6 +116,97 @@ describe('Image Optimization & Token Estimation', () => {
     });
   });
 
+  describe('runOptimizeCommand --output semantics', () => {
+    it('writes a single input to an existing regular output file in place (regression: EEXIST mkdir)', async () => {
+      const testImage = path.join(testDir, 'single.png');
+      fs.writeFileSync(testImage, await makePng(600, 400, { r: 10, g: 200, b: 30 }));
+      const outputFile = path.join(testDir, 'existing-output.bin');
+      fs.writeFileSync(outputFile, 'stale sentinel content');
+
+      const summaries = await runOptimizeCommand({
+        input: testImage,
+        output: outputFile,
+        provider: 'openai'
+      });
+
+      // The exact path is the output file — no .webp suffix appended, and the
+      // stale content is replaced (proves in-place overwrite, not mkdir EEXIST).
+      expect(summaries).toHaveLength(1);
+      expect(summaries[0].outputPath).toBe(outputFile);
+      const meta = await sharp(outputFile).metadata();
+      expect(meta.format).toBe('webp');
+    });
+
+    it('keeps directory semantics when the single-input output is an existing directory', async () => {
+      const testImage = path.join(testDir, 'dir-input.png');
+      fs.writeFileSync(testImage, await makePng(600, 400, { r: 40, g: 50, b: 60 }));
+      const outDir = path.join(testDir, 'out-dir');
+      fs.mkdirSync(outDir);
+
+      const summaries = await runOptimizeCommand({
+        input: testImage,
+        output: outDir,
+        provider: 'openai'
+      });
+
+      expect(summaries[0].outputPath).toBe(path.join(outDir, 'dir-input.optimized.webp'));
+      expect(fs.existsSync(summaries[0].outputPath)).toBe(true);
+    });
+
+    it('appends .webp to a missing single-input output and creates missing parent directories', async () => {
+      const testImage = path.join(testDir, 'missing.png');
+      fs.writeFileSync(testImage, await makePng(300, 200, { r: 70, g: 80, b: 90 }));
+      const outputFile = path.join(testDir, 'nested', 'fresh-output');
+
+      const summaries = await runOptimizeCommand({
+        input: testImage,
+        output: outputFile,
+        provider: 'openai'
+      });
+
+      expect(summaries[0].outputPath).toBe(`${outputFile}.webp`);
+      const meta = await sharp(summaries[0].outputPath).metadata();
+      expect(meta.format).toBe('webp');
+    });
+
+    it('uses a missing .webp single-input output path exactly, without appending another suffix', async () => {
+      const testImage = path.join(testDir, 'webp-missing.png');
+      fs.writeFileSync(testImage, await makePng(300, 200, { r: 11, g: 12, b: 13 }));
+      const outputFile = path.join(testDir, 'fresh.webp');
+
+      const summaries = await runOptimizeCommand({
+        input: testImage,
+        output: outputFile,
+        provider: 'openai'
+      });
+
+      expect(summaries[0].outputPath).toBe(outputFile);
+      expect(fs.existsSync(outputFile)).toBe(true);
+    });
+
+    it('keeps multi-file directory behavior: every file lands at <outputDir>/<name>.optimized.webp', async () => {
+      const srcDir = path.join(testDir, 'multi-src');
+      fs.mkdirSync(srcDir);
+      fs.writeFileSync(path.join(srcDir, 'multi-a.png'), await makePng(300, 200, { r: 1, g: 2, b: 3 }));
+      fs.writeFileSync(path.join(srcDir, 'multi-b.png'), await makePng(400, 300, { r: 4, g: 5, b: 6 }));
+      const outDir = path.join(testDir, 'multi-out');
+
+      const summaries = await runOptimizeCommand({
+        input: srcDir,
+        output: outDir,
+        provider: 'openai'
+      });
+
+      expect(summaries).toHaveLength(2);
+      expect(summaries.map(s => s.outputPath).sort()).toEqual(
+        [path.join(outDir, 'multi-a.optimized.webp'), path.join(outDir, 'multi-b.optimized.webp')].sort()
+      );
+      for (const s of summaries) {
+        expect(fs.existsSync(s.outputPath)).toBe(true);
+      }
+    });
+  });
+
   describe('optimizeCommand.run --quality argument validation', () => {
     it.each(['0', '150', '-5', 'abc'])(
       'rejects out-of-range or non-numeric --quality %j with a clean [ZeroVisual] error',
