@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:9e64e12c3840435455c031327c2bdad9c6da31507346771a528aa3830be9a18f",
+  "pageVersion": "sha256:f546635d13d21c7c423a6b2459c9f60198c1419e180cf2930cc889baed9663dd",
   "claims": [
     {
       "id": "claim_d6760781840549b592b2a08903c2de6e",
@@ -14,7 +14,7 @@
     },
     {
       "id": "claim_a48bd7f7a53048daa663e0eb255fff70",
-      "statement": "The Vitest suite runs tests/**/*.test.ts in the node environment with globals, importing modules directly from ../../src/ so unit tests exercise the source tree rather than the built dist; shared fixtures live in tests/helpers/ (read-repo-file, make-png, tmp-dir, css-rule-body, extract-function-source), unit tests (~48 files) pair core-module specs with drift guards pinning docs/README/package surfaces against the code — including tests/unit/prestart-script.test.ts, which pins the .zerofactory/prestart.sh worktree pre-start script (static source guards plus executed scenarios: cached path, copy-from-main hydration, lockfile drift → npm ci, baseline-failure tail, exit-78 hard gates) — and integration tests drive runRegressionCommand, runDesignQaCommand, and runEstimateCommand plus ZeroVisualReporter aggregation against TriagePayloadSchema. cli-commands.test.ts pins the fail-loud guards of #107/#109 (missing --input dir, unreachable --url after both goto attempts, missing explicit --penpot/--designMd file — all writing no payload/artifacts; omitted --designMd auto-discovery stays clean) and, since #111, the multi-URL site-wide audit: two URLs in one run produce one FailureEntry per page with page-scoped artifacts and aggregated counts; a single --url stays byte-for-byte backward compatible; one unreachable URL among valid targets exits non-zero naming every failed URL while valid pages' payload/artifacts are still written; the multi-target --json shape carries pages[] + totalViolations and drops top-level url/viewports; testIds stay unique on slug collisions; comma-containing URL segments are rejected loudly; repeated --url flags are atomic; a present-but-empty --url throws a distinct message; duplicate URLs collapse to the single-target format. vitest.config.ts passes the root tsconfig.json verbatim as esbuild.tsconfigRaw so web/ files transform without per-file tsconfig resolution.",
+      "statement": "The Vitest suite runs tests/**/*.test.ts in the node environment with globals, importing modules directly from ../../src/ so unit tests exercise the source tree rather than the built dist; shared fixtures live in tests/helpers/ (read-repo-file, make-png, tmp-dir, css-rule-body, extract-function-source); unit tests (~51 files; the full suite is 53 test files / 587 tests) pair core-module specs — including site-discovery (sitemap-first/BFS/cap/dedup-key normalization), fs-helpers (isExistingDirectory), and optimize (--output dual contract) — with drift guards pinning docs/README/package surfaces against the code (cli-docs-flag-drift, cli-version, cli-reserved-alias, readme-provider-grid-drift, readme-dead-file-links, benchmark-summary-drift, tsconfig-benchmark-coverage, prestart-script, docs-style-props-drift), and integration tests drive runRegressionCommand, runDesignQaCommand, and runEstimateCommand plus ZeroVisualReporter aggregation against TriagePayloadSchema. cli-commands.test.ts pins the fail-loud guards of #107/#109 (missing --input dir, unreachable --url after both goto attempts, missing explicit --penpot/--designMd file — all writing no payload/artifacts; omitted --designMd auto-discovery stays clean), since #111 the multi-URL site-wide audit (two URLs in one run produce one FailureEntry per page with page-scoped artifacts and aggregated counts; a single --url stays byte-for-byte backward compatible; one unreachable URL among valid targets exits non-zero naming every failed URL while valid pages' payload/artifacts are still written; the multi-target --json shape carries pages[] + totalViolations and drops top-level url/viewports; testIds stay unique on slug collisions; comma-containing URL segments are rejected loudly; repeated --url flags are atomic; a present-but-empty --url throws a distinct message; duplicate URLs collapse to the single-target format), and since #116 the --crawl discovery contract (discovery replaces the audit set with seeds audited first, sitemap-first with a bounded same-origin BFS fallback, the 25-page cap, crawl runs always use the multi-target output shape even for a single discovered page, --json carries stdout-only discovery metadata, an injected crawlFetcher is never invoked on explicit runs, and invalid or repeated --crawl values fail loudly before any side effect). vitest.config.ts passes the root tsconfig.json verbatim as esbuild.tsconfigRaw so web/ files transform without per-file tsconfig resolution.",
       "evidence": [
         {
           "resource": "repo://.zerofactory/prestart.sh",
@@ -25,8 +25,8 @@
           "version": "repo-file-v1:sha256:6cd7028c50ee878d4f4d48a76666f957cdf6371efe680f8fe5c52cc37b1e3307"
         },
         {
-          "resource": "repo://tests/integration/cli-commands.test.ts#L435-L735",
-          "version": "repo-lines-v1:sha256:8657c3d6dbc3bb6ac27012cccacf5a2e48ac6099d6c4c8b6e11ecef710248052:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlYzFhN2FhY2ZhZmM3M2MyYjcxNzVkYTU1MmU3NTY2NTM1ZTdkNjUwYzMxNGM1Yjc1YzA1N2Y0YTA4YWRjNGQyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmNmY1YjQwYjE1ODQ1N2QxNzg2NGYyMTc5MDc4NmRkNWEyZWNkYjY0YjY2YTY1MWY3ODhkNGUyNWNkMzMwM2QyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJiMTY0OGJjMmFhMjg5ZDZjNmM3MGZkNmYyMTJmNThkMDA1OWJmMzI1MzFlNGE0NTNkZTc3NjYzMjk2ZmQxNTMwIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+          "resource": "repo://tests/integration/cli-commands.test.ts#L435-L1183",
+          "version": "repo-lines-v1:sha256:5a0c56bfe24f15543cad36fe1692b6423572fc25b828f3d87b0c3069adb53d14:eyJzZWxlY3RlZExpbmVDb3VudCI6NzQ5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlYzFhN2FhY2ZhZmM3M2MyYjcxNzVkYTU1MmU3NTY2NTM1ZTdkNjUwYzMxNGM1Yjc1YzA1N2Y0YTA4YWRjNGQyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmNmY1YjQwYjE1ODQ1N2QxNzg2NGYyMTc5MDc4NmRkNWEyZWNkYjY0YjY2YTY1MWY3ODhkNGUyNWNkMzMwM2QyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJiMTY0OGJjMmFhMjg5ZDZjNmM3MGZkNmYyMTJmNThkMDA1OWJmMzI1MzFlNGE0NTNkZTc3NjYzMjk2ZmQxNTMwIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         },
         {
           "resource": "repo://tests/unit/prestart-script.test.ts",
@@ -91,6 +91,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-28T22:22:11.927Z"
+    "at": "2026-12-29T22:22:22.513Z"
   }
 }
