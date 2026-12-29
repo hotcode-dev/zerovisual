@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { defineCommand } from 'citty';
 import { providerArg, lowTokenModeArg, jsonArg } from './shared-args.js';
+import { isExistingDirectory } from './fs-helpers.js';
 import { slugify } from '../../core/slug.js';
 import {
   TriagePayloadSchema,
@@ -84,18 +85,6 @@ function inferTestId(filePath: string): { testId: string; testTitle: string } {
 }
 
 /**
- * Returns true when `p` is an existing directory. Used to disambiguate a `.json`
- * output path (the exact payload file) from a legacy directory of the same name.
- */
-function isExistingDirectory(p: string): boolean {
-  try {
-    return fs.statSync(p).isDirectory();
-  } catch {
-    return false;
-  }
-}
-
-/**
  * Programmatic execution function for the visual regression pre-processor.
  */
 export async function runRegressionCommand(options: RegressionOptions = {}): Promise<TriagePayload> {
@@ -105,7 +94,7 @@ export async function runRegressionCommand(options: RegressionOptions = {}): Pro
   }
   const resolvedOutput = path.resolve(process.cwd(), options.outputDir ?? inputDir);
 
-  // Dual --output contract (mirrors optimize.ts): a path ending in `.json` that is
+  // Dual --output contract: a path ending in `.json` that is
   // not an existing directory is the exact payload file — parent dirs are created as
   // needed and WebP artifacts land in `<dirname>/artifacts/`. Anything else (a plain
   // directory, the default, or an existing `*.json` directory) keeps directory

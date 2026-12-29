@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { defineCommand } from 'citty';
 import { providerArg, lowTokenModeArg, jsonArg } from './shared-args.js';
+import { isExistingDirectory } from './fs-helpers.js';
 import { TargetProviderSchema, type TargetProvider } from '../../core/schema.js';
 import { optimizeImageStandalone, type ImageOptimizationStats } from '../../core/image-optimizer.js';
 
@@ -21,20 +22,6 @@ export interface OptimizationSummary {
 }
 
 const SUPPORTED_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp']);
-
-/**
- * Returns true when `p` is an existing directory. Mirrors regression.ts: used to
- * disambiguate a single-input `--output` file path (the exact output file) from
- * a directory of the same name, so an existing regular file never falls into the
- * directory branch and crashes `mkdirSync` with EEXIST.
- */
-function isExistingDirectory(p: string): boolean {
-  try {
-    return fs.statSync(p).isDirectory();
-  } catch {
-    return false;
-  }
-}
 
 /**
  * Finds all image files in a path (or returns the single file).
@@ -95,7 +82,7 @@ export async function runOptimizeCommand(options: OptimizeOptions): Promise<Opti
     let outPath: string;
     if (options.output) {
       const resolvedOutput = path.resolve(process.cwd(), options.output);
-      // Dual --output contract (mirrors regression.ts): for a single input the
+      // Dual --output contract: for a single input the
       // path is the exact output file unless it is an existing directory. An
       // existing regular file is overwritten in place; a missing path only gains
       // the `.webp` suffix when it lacks one. Directory semantics apply only to
