@@ -322,6 +322,41 @@ describe('discoverSitePages — seed vs self-link dedup (review round 1, Defect 
   });
 });
 
+describe('discoverSitePages — sitemap dedup keys go through normKey (single source of truth)', () => {
+  // The sitemap phase and the candidate merge both derive the dedup key from
+  // normKey — the module's ONE key function (Ponytail Rung 2 dedupe). A
+  // fragment-variant loc must collapse onto its plain twin; a fragment-spelled
+  // seed must collapse with the sitemap's plain loc. Stored URLs stay raw.
+  it('sitemap phase: a fragment-variant loc collapses onto its plain twin', async () => {
+    const fetcher = makeFetcher({
+      sitemap: {
+        'http://a.test/sitemap.xml':
+          '<urlset><url><loc>http://a.test/p</loc></url><url><loc>http://a.test/p#top</loc></url></urlset>'
+      }
+    });
+    const result = await discoverSitePages({ seeds: ['http://a.test'], depth: 1, fetcher });
+    expect(result.source).toBe('sitemap');
+    // first spelling kept, stored raw; the #top twin dropped by sitemapSeen
+    expect(result.urls).toEqual(['http://a.test', 'http://a.test/p']);
+  });
+
+  it('candidate merge: a fragment-spelled seed collapses with the plain sitemap loc', async () => {
+    const fetcher = makeFetcher({
+      sitemap: { 'http://a.test/sitemap.xml': '<urlset><url><loc>http://a.test/p</loc></url></urlset>' }
+    });
+    const result = await discoverSitePages({ seeds: ['http://a.test/p#top'], depth: 1, fetcher });
+    expect(result.source).toBe('sitemap');
+    // seed stored verbatim (raw spelling); the plain loc is its normKey twin
+    expect(result.urls).toEqual(['http://a.test/p#top']);
+  });
+
+  it('source guard: the inline normKey duplicates are gone (single source of truth)', () => {
+    const src = readRepoFile('src/core/site-discovery.ts');
+    expect(src).not.toContain('let key = loc');
+    expect(src).not.toContain('new URL(loc)');
+  });
+});
+
 describe('discoverSitePages — BFS depth semantics', () => {
   it('depth=1 audits the seed + direct links only (no expansion of links)', async () => {
     const fetcher = makeFetcher({

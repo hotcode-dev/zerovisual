@@ -226,14 +226,7 @@ export async function discoverSitePages(opts: DiscoverSitePagesOptions): Promise
     for (const loc of parseSitemapLocs(xml)) {
       if (!isSameOriginUrl(loc, seedOrigins)) continue; // cross-origin / non-http(s) loc
       // Normalize the dedup key (fragment-stripped) without altering the stored URL.
-      let key = loc;
-      try {
-        const u = new URL(loc);
-        u.hash = '';
-        key = u.href;
-      } catch {
-        /* keep loc as-is if unparseable; isSameOriginUrl already passed */
-      }
+      const key = normKey(loc);
       if (sitemapSeen.has(key)) continue;
       sitemapSeen.add(key);
       sitemapLocs.push(loc);
@@ -247,14 +240,7 @@ export async function discoverSitePages(opts: DiscoverSitePagesOptions): Promise
     const candidates: string[] = [...seedList];
     const candidateSeen = new Set(seeds.map(normKey));
     for (const loc of sitemapLocs) {
-      let key = loc;
-      try {
-        const u = new URL(loc);
-        u.hash = '';
-        key = u.href;
-      } catch {
-        /* keep as-is */
-      }
+      const key = normKey(loc);
       if (candidateSeen.has(key)) continue; // seed already present (or dup loc)
       candidateSeen.add(key);
       candidates.push(loc);
