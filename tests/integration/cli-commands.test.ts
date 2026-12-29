@@ -1078,6 +1078,37 @@ describe('ZeroVisual CLI Commands Integration', () => {
       );
     });
 
+    it('a 1-page crawl run with a failed audit navigation takes the multi "1 of 1 page(s)" shape (review round 1, optional nit)', async () => {
+      // Discovery yields exactly one page (no links); the audit navigation then
+      // fails. Crawl runs must NOT take the explicit single-target "audit
+      // aborted" path — they loud-fail with the multi-page shape instead,
+      // matching the --json/human-shape contract ("crawl runs always take the
+      // multi shape even when discovery yields one page").
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser } = makeCrawlMock({
+        screenshot,
+        violations: [],
+        failUrls: new Set(['http://root.test'])
+      });
+      const fetcher = makeCrawlFetcher({ html: { 'http://root.test': '<html></html>' } });
+
+      await expect(
+        runDesignQaCommand({
+          url: 'http://root.test',
+          crawlDepth: 1,
+          crawlFetcher: fetcher,
+          outputDir: cliOutputDir,
+          provider: 'openai',
+          json: true, // suppress the human discovery line; nothing else logs on this path
+          browserInstance: browser as any
+        })
+      ).rejects.toThrow(
+        '[ZeroVisual] design-qa: 1 of 1 page(s) failed to navigate: http://root.test (net::ERR_CONNECTION_REFUSED).'
+      );
+      // No payload written when the only page failed (loud-fail contract).
+      expect(fs.existsSync(path.join(cliOutputDir, 'design-qa-ready.json'))).toBe(false);
+    });
+
     it('the crawl arg carries NO default, so explicit runs cannot silently trigger discovery (review nit #2)', () => {
       const args = designQaCommand.args as Record<string, any>;
       expect(args.crawl).toBeDefined();

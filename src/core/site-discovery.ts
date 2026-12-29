@@ -57,6 +57,24 @@ export interface DiscoverSitePagesOptions {
   fetcher: DiscoveryFetcher;
 }
 
+/**
+ * Normalized dedup key for a URL: parse + strip fragment + `.href` (which adds
+ * the trailing slash a bare origin needs: `new URL('http://a.test').href ===
+ * 'http://a.test/'`). Dedup sets MUST be keyed by this on BOTH sides — raw seed
+ * strings would miss the normalized self-link `'/' -> 'http://a.test/'` and
+ * double-audit the root (review round 1, Defect 1). Unparseable URLs keep
+ * their raw string as the key.
+ */
+function normKey(url: string): string {
+  try {
+    const u = new URL(url);
+    u.hash = '';
+    return u.href;
+  } catch {
+    return url;
+  }
+}
+
 /** Origin (`scheme://host[:port]`, path dropped) of an absolute URL, or null if unparseable. */
 function originOf(url: string): string | null {
   try {
@@ -95,7 +113,11 @@ export function isSameOriginUrl(url: string, seedOrigins: string[]): boolean {
  * Malformed hrefs (unparseable after resolution) are skipped.
  */
 export function extractSameOriginLinks(html: string, pageUrl: string, seedOrigins: string[]): string[] {
-  const hrefRe = /<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s">]+))/gi;
+  // `\shref` (not `\bhref`): HTML attributes are whitespace-separated, so a
+  // required space keeps every valid form working (`<a\n href=…>`, quoted/
+  // unquoted) while `\b` would also fire inside `data-href` — hijacking the
+  // match and dropping the genuine href (review round 1, Defect 2).
+  const hrefRe = /<a\b[^>]*?\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s">]+))/gi;
   const out: string[] = [];
   const seen = new Set<string>();
   let match: RegExpExecArray | null;
@@ -173,11 +195,16 @@ export async function discoverSitePages(opts: DiscoverSitePagesOptions): Promise
   const maxPages = opts.maxPages ?? DEFAULT_DISCOVERY_MAX_PAGES;
 
   // Deduped, order-preserving seed list (seeds are always audited, first).
+  // Dedup key is normKey (normalized) so two raw seed spellings of the same
+  // page ('http://a.test' vs 'http://a.test/') collapse — the first spelling is
+  // kept and stored verbatim (review round 1, Defect 1: the audit set must
+  // never contain the same page under two keys).
   const seedList: string[] = [];
   const seedSeen = new Set<string>();
   for (const seed of seeds) {
-    if (!seedSeen.has(seed)) {
-      seedSeen.add(seed);
+    const key = normKey(seed);
+    if (!seedSeen.has(key)) {
+      seedSeen.add(key);
       seedList.push(seed);
     }
   }
@@ -214,9 +241,11 @@ export async function discoverSitePages(opts: DiscoverSitePagesOptions): Promise
   }
 
   if (sitemapLocs.length > 0) {
-    // Audit set = seeds ∪ same-origin locs (deduped, seed-first). BFS skipped.
+    // Audit set = seeds ∪ same-origin locs (deduped, seed-first). Both sides of
+    // the dedup are normKey'd: a raw seed 'http://a.test' must match the sitemap
+    // loc 'http://a.test/' (review round 1, Defect 1). Raw strings stay stored.
     const candidates: string[] = [...seedList];
-    const candidateSeen = new Set(seedList);
+    const candidateSeen = new Set(seeds.map(normKey));
     for (const loc of sitemapLocs) {
       let key = loc;
       try {
@@ -234,7 +263,10 @@ export async function discoverSitePages(opts: DiscoverSitePagesOptions): Promise
   }
 
   // --- Crawl phase (BFS): seeds at hop 0; expand while hop < depth. ---
-  const visited = new Set<string>(seedList);
+  // visited is seeded with normKey'd seeds: discovered links are normKey'd too,
+  // so a self-link ('/' or an absolute seed self-link) collapsing to the seed's
+  // normalized form is correctly skipped (review round 1, Defect 1).
+  const visited = new Set<string>(seedList.map(normKey));
   const auditSet: string[] = [...seedList];
   let frontier = [...seedList];
 

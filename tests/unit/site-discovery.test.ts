@@ -144,6 +144,15 @@ describe('extractSameOriginLinks — regex link extraction', () => {
     const html = '<a href="/a">1</a><a href="/a/">2</a>';
     expect(extractSameOriginLinks(html, 'http://a.test/', origins)).toEqual(['http://a.test/a', 'http://a.test/a/']);
   });
+
+  it('does not match href inside data-href: the genuine href is still extracted (review round 1, Defect 2)', () => {
+    // `\bhref` would fire inside `data-href` (word boundary between '-' and
+    // 'h'), hijacking the match AND dropping the real href. `\shref` (a
+    // required whitespace) kills the data-href match while every valid
+    // attribute form keeps working.
+    const html = '<a data-href="/secret" href="/real">x</a>';
+    expect(extractSameOriginLinks(html, 'http://a.test/', origins)).toEqual(['http://a.test/real']);
+  });
 });
 
 describe('parseSitemapLocs — urlset-only parsing', () => {
@@ -285,6 +294,31 @@ describe('discoverSitePages — sitemap-first, BFS fallback', () => {
     });
     await discoverSitePages({ seeds: ['http://a.test', 'http://a.test'], depth: 1, fetcher });
     expect(fetcher.sitemapCalls).toEqual(['http://a.test/sitemap.xml']);
+  });
+});
+
+describe('discoverSitePages — seed vs self-link dedup (review round 1, Defect 1)', () => {
+  // new URL('http://a.test').href === 'http://a.test/': a raw-seed dedup set
+  // misses the normalized self-link and audits the root twice. Both dedup sets
+  // are now seeded with normKey(seed). Raw seeds stay stored/output verbatim.
+  it('crawl: self-links to the seed (/ or absolute) audit the seed exactly once, no slashed twin', async () => {
+    const fetcher = makeFetcher({
+      html: { 'http://a.test': '<a href="/">home</a><a href="http://a.test">abs</a><a href="/p1">p1</a>' }
+    });
+    const result = await discoverSitePages({ seeds: ['http://a.test'], depth: 1, fetcher });
+    expect(result.source).toBe('crawl');
+    // seed stored raw + first; both self-links normalize onto it -> skipped
+    expect(result.urls).toEqual(['http://a.test', 'http://a.test/p1']);
+    expect(result.urls.filter(u => u === 'http://a.test' || u === 'http://a.test/')).toHaveLength(1);
+  });
+
+  it('sitemap: a loc normalizing onto a raw seed collapses to one entry', async () => {
+    const fetcher = makeFetcher({
+      sitemap: { 'http://a.test/sitemap.xml': '<urlset><url><loc>http://a.test/</loc></url></urlset>' }
+    });
+    const result = await discoverSitePages({ seeds: ['http://a.test'], depth: 1, fetcher });
+    expect(result.source).toBe('sitemap');
+    expect(result.urls).toEqual(['http://a.test']);
   });
 });
 

@@ -313,8 +313,11 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
             // Nit #5): with an injected browserInstance the page would otherwise
             // persist across the remaining targets.
             await page.close();
-            if (targets.length === 1) {
+            if (targets.length === 1 && crawlDepth === undefined) {
               // Single-target backward compatibility: abort loudly, write nothing.
+              // Crawl runs always take the multi "N of M page(s) failed" shape
+              // even when discovery yields one page (matches the --json/.
+              // human-shape contract below; review round 1, optional nit).
               throw new Error(
                 `[ZeroVisual] design-qa: failed to navigate to ${url} (${e?.message ?? e}) — audit aborted`
               );
