@@ -111,8 +111,8 @@ Vision alone is ambiguous: an AI agent cannot guess why an element shifted 8 pix
 ZeroVisual extracts targeted, scoped semantic context:
 
 1. **Accessibility Object Model (`ariaSnapshot`):** ZeroVisual uses Playwright's native `locator.ariaSnapshot()` to capture the hierarchical YAML accessibility tree of the failing component. This gives the model a concise, semantic map of landmarks, buttons, and headings with zero HTML tag bloat.
-2. **14 Core Computed CSS Layout Properties:** ZeroVisual extracts only the 14 properties responsible for layout, typography, and contrast:
-   `display`, `flexDirection`, `justifyContent`, `alignItems`, `padding`, `margin`, `gap`, `width`, `height`, `fontSize`, `fontWeight`, `lineHeight`, `color`, and `backgroundColor`.
+2. **35 Core Computed CSS Layout Properties:** ZeroVisual extracts only the 35 properties responsible for layout, typography, and visual styling:
+   `display`, `position`, `width`, `height`, `margin`, `marginTop`, `marginBottom`, `padding`, `gap`, `fontFamily`, `fontSize`, `fontWeight`, `lineHeight`, `letterSpacing`, `color`, `backgroundColor`, `backgroundImage`, `backgroundClip`, `webkitBackgroundClip`, `webkitTextFillColor`, `borderRadius`, `borderColor`, `borderTopWidth`, `borderRightWidth`, `borderBottomWidth`, `borderLeftWidth`, `borderTopColor`, `borderRightColor`, `borderBottomColor`, `borderLeftColor`, `boxShadow`, `textShadow`, `outline`, `outlineStyle`, and `outlineWidth`.
 
 ---
 
