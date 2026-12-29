@@ -9,6 +9,11 @@ import { readRepoFile } from '../helpers/read-repo-file.js';
 // either file, pins both call sites that must keep using the constant, and pins the
 // distinct 14-tag "has visible content" filter in dom-extractor.ts (a different concept
 // that must NOT be merged into INTERACTIVE_TAGS).
+//
+// Updated for zf-hdz-6374e778: dom-extractor.ts must NOT reference INTERACTIVE_TAGS as
+// a free variable inside a page.evaluate callback — Playwright serializes only the
+// callback's source into the page realm, where module-scope bindings do not exist
+// (ReferenceError). The list must travel through the evaluate args instead.
 const linter = readRepoFile('src/core/heuristic-linter.ts');
 const extractor = readRepoFile('src/core/dom-extractor.ts');
 
@@ -41,9 +46,13 @@ describe('INTERACTIVE_TAGS single source of truth (heuristic-linter + dom-extrac
     expect(m![0]).toContain('lintPageLevelHeuristics');
   });
 
-  it('uses INTERACTIVE_TAGS exactly once at the isInteractive call site in dom-extractor.ts, keeping the role=button clause', () => {
-    expect(count(extractor, /INTERACTIVE_TAGS\.includes\(tag\)/g), 'call-site count').toBe(1);
-    expect(extractor).toContain("INTERACTIVE_TAGS.includes(tag) || el.getAttribute('role') === 'button'");
+  it('plugs INTERACTIVE_TAGS through the evaluate args and uses it exactly once at the isInteractive call site, keeping the role=button clause', () => {
+    // A bare INTERACTIVE_TAGS reference inside the evaluate callback throws
+    // ReferenceError in the page realm (Playwright serializes only the callback
+    // source), so the constant must be passed via the evaluate args object.
+    expect(count(extractor, /interactiveTags:\s*INTERACTIVE_TAGS/g), 'args-plumbing count').toBe(1);
+    expect(extractor).toContain("interactiveTags.includes(tag) || el.getAttribute('role') === 'button'");
+    expect(count(extractor, /INTERACTIVE_TAGS\.includes\(tag\)/g), 'raw call-site count').toBe(0);
   });
 
   it('has no duplicated 5-tag inline literal in dom-extractor.ts', () => {

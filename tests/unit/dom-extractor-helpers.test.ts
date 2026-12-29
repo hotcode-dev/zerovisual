@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { createContext, runInContext } from 'node:vm';
 import { BROWSER_BG_HELPERS_JS, captureDomContext, auditPageHeuristics } from '../../src/core/dom-extractor.js';
 
 /**
@@ -101,6 +102,25 @@ function instantiateHelpers(window: any, document: any): any {
     BROWSER_BG_HELPERS_JS + '; return { rectToBBox, collectAccessibility, getCssSelector }'
   );
   return factory(window, document);
+}
+
+/**
+ * Playwright serializes only the evaluate callback's source (`Function.prototype.toString()`)
+ * and evaluates it in the page realm, where module-scope bindings do NOT exist. These
+ * fake-page tests mirror that: `fn` is re-created from its serialized source inside a bare
+ * `node:vm` realm whose only globals are the passed args plus minimal browser globals
+ * (`window`, `document`, `Node`). Any free variable inside an evaluate callback — a module
+ * import, a helper defined outside the callback — throws ReferenceError here, exactly the
+ * failure a real `zerovisual design-qa` run would hit (zf-hdz-6374e778).
+ */
+function runInBrowserRealm(fn: (...args: any[]) => any, args: unknown): unknown {
+  const context = createContext({
+    __args: args,
+    window: (globalThis as any).window,
+    document: (globalThis as any).document,
+    Node: { TEXT_NODE: 3 }
+  });
+  return runInContext(`(${fn.toString()})(__args)`, context);
 }
 
 describe('BROWSER_BG_HELPERS_JS: rectToBBox', () => {
@@ -258,7 +278,7 @@ describe('captureDomContext wires shared helpers through the evaluate callback',
 
   const fakePage = (): any => ({
     evaluate: async (fn: any, args: any) => {
-      rawEvalResult = fn(args);
+      rawEvalResult = runInBrowserRealm(fn, args);
       return rawEvalResult;
     },
     locator: () => ({ first: () => ({ ariaSnapshot: async () => '- fake aria snapshot' }) })
@@ -370,7 +390,7 @@ describe('auditPageHeuristics wires shared helpers through the evaluate callback
 
     const result = await auditPageHeuristics(
       {
-        evaluate: async (fn: any, args: any) => fn(args),
+        evaluate: async (fn: any, args: any) => runInBrowserRealm(fn, args),
         locator: () => ({ first: () => ({ ariaSnapshot: async () => 'snap' }) })
       } as any,
       {}
@@ -422,7 +442,7 @@ describe('auditPageHeuristics wires shared helpers through the evaluate callback
 
     const result = await auditPageHeuristics(
       {
-        evaluate: async (fn: any, args: any) => fn(args),
+        evaluate: async (fn: any, args: any) => runInBrowserRealm(fn, args),
         locator: () => ({ first: () => ({ ariaSnapshot: async () => 'snap' }) })
       } as any,
       {}
