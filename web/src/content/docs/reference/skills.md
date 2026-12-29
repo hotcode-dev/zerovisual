@@ -27,11 +27,12 @@ ZeroVisual provides two isolated, strictly-typed Agent Skills installed via `npx
 ```json
 {
   "testId": "tests/checkout.spec.ts:checkout-modal",
-  "verdict": "FAIL",
-  "confidence": 0.95,
+  "verdict": "bug",
   "rootCause": "The submit button padding shifted from 12px to 24px, wrapping the button text into two lines on mobile viewport.",
-  "affectedElements": ["button[data-testid='submit-checkout']"],
-  "suggestedFix": "Restore button padding to '0.75rem 1rem' in CheckoutModal.tsx."
+  "affectedComponents": ["button[data-testid='submit-checkout']"],
+  "suggestedFix": "Restore button padding to '0.75rem 1rem' in CheckoutModal.tsx.",
+  "crossViewportSummary": "The wrapped button text manifests on mobile viewports only; desktop rendering is unaffected.",
+  "confidence": 0.95
 }
 ```
 
