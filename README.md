@@ -217,6 +217,14 @@ npx zerovisual design-qa \
 # Equivalent comma-separated form (URLs containing a comma must use repeated
 # --url flags, since each value is split on commas):
 npx zerovisual design-qa --url "http://localhost:3000,http://localhost:3000/checkout" --provider anthropic
+
+# Automatically discover same-origin pages from ONE root URL: sitemap.xml first,
+# then a bounded same-origin BFS link crawl as fallback. --crawl <depth> audits
+# the root plus every page reachable within <depth> link hops (hard cap: 25).
+npx zerovisual design-qa \
+  --url http://localhost:3000 \
+  --crawl 2 \
+  --provider anthropic
 ```
 
 #### Mode C: Process Visual Regressions in CI (`zerovisual regression`)

@@ -27,6 +27,12 @@ import {
   diffDesignMdAgainstDom
 } from '../../core/design-md-parser.js';
 import { clusterViolationBoundingBoxes } from '../../core/heuristic-linter.js';
+import {
+  discoverSitePages,
+  DEFAULT_DISCOVERY_MAX_PAGES,
+  type DiscoveryFetcher,
+  type DiscoveryResult
+} from '../../core/site-discovery.js';
 
 export interface DesignQaOptions {
   /**
@@ -46,6 +52,18 @@ export interface DesignQaOptions {
   lowTokenMode?: boolean;
   json?: boolean;
   browserInstance?: Browser; // Allows passing mock or existing browser in tests
+  /**
+   * Link-hop depth for automatic page discovery. When set, the `--url` targets
+   * become discovery seeds (sitemap-first, bounded same-origin BFS fallback) and
+   * the run always uses the multi-target output shape. Validated as a positive
+   * integer in `runDesignQaCommand` before any side effect.
+   */
+  crawlDepth?: number;
+  /**
+   * Injectable discovery I/O port (hermetic tests). When absent, the command
+   * builds a default browser-backed fetcher from the already-launched browser.
+   */
+  crawlFetcher?: DiscoveryFetcher;
 }
 
 export const DEFAULT_DESIGN_VIEWPORTS = [
@@ -129,9 +147,46 @@ function assignUniqueTestIds(targets: string[]): string[] {
   return result;
 }
 
+/**
+ * Build the default discovery fetcher from an already-launched browser.
+ *
+ * `fetchHtml` renders the page through the browser (so client-side-rendered link
+ * graphs are crawlable) and reads `page.content()`; the page is ALWAYS closed
+ * (success or throw) to prevent leaks — the same page-release contract the audit
+ * loop holds (review round 0, Nit #5). `fetchSitemap` uses Node's global `fetch`
+ * (Node >=20 per `engines`; first use of fetch in `src/`) with a 10s timeout.
+ * Any failure (non-2xx, network, timeout, parse) degrades to `null` so discovery
+ * falls back / skips rather than hard-failing the run.
+ */
+function createDefaultDiscoveryFetcher(browser: Browser): DiscoveryFetcher {
+  return {
+    fetchHtml: async (url: string): Promise<string | null> => {
+      let page: import('@playwright/test').Page | undefined;
+      try {
+        page = await browser.newPage();
+        await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 15000 });
+        return await page.content();
+      } catch {
+        return null;
+      } finally {
+        await page?.close();
+      }
+    },
+    fetchSitemap: async (url: string): Promise<string | null> => {
+      try {
+        const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+        if (!res.ok) return null;
+        return await res.text();
+      } catch {
+        return null;
+      }
+    }
+  };
+}
+
 export async function runDesignQaCommand(options: DesignQaOptions): Promise<TriagePayload> {
-  const { penpotPath, designMdPath } = options;
-  const targets = parseDesignQaTargets(options.url);
+  const { penpotPath, designMdPath, crawlDepth, crawlFetcher } = options;
+  let targets = parseDesignQaTargets(options.url);
 
   // Explicit design-input paths are user intent: fail loudly instead of
   // silently skipping the comparison (mirrors the regression --input contract).
@@ -149,11 +204,19 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
       throw new Error(`[ZeroVisual] --designMd path does not exist: ${resolvedDesignMd}`);
     }
   }
+  // --crawl depth is user intent too: a non-positive-integer depth must fail
+  // loudly BEFORE any side effect (mkdir, browser launch, network) — single
+  // validation point, mirroring the --penpot/--designMd guard block above.
+  // NaN/floats arrive here from run()'s Number() conversion by design.
+  if (crawlDepth !== undefined && !(Number.isInteger(crawlDepth) && crawlDepth >= 1)) {
+    throw new Error(
+      '[ZeroVisual] design-qa: invalid --crawl value: must be a positive integer (link hops, e.g. --crawl 2)'
+    );
+  }
 
   const outputDir = path.resolve(process.cwd(), options.outputDir ?? './test-results');
   const artifactsDir = path.join(outputDir, 'artifacts');
   fs.mkdirSync(artifactsDir, { recursive: true });
-  const testIds = assignUniqueTestIds(targets);
   const provider = options.provider ?? 'openai';
   const lowTokenMode = options.lowTokenMode ?? false;
   const maxCrops = options.maxCrops ?? 4;
@@ -190,6 +253,29 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
     browser = await chromium.launch({ headless: true });
     ownBrowser = true;
   }
+
+  // Automatic page discovery (--crawl): the parsed --url targets become seeds;
+  // discovery replaces the audit set with the discovered URLs (seeds first).
+  // Runs after browser launch (the default fetcher renders through this browser)
+  // and before the audit loop; testIds are assigned below so they consume the
+  // post-discovery target list.
+  let discovery: DiscoveryResult | undefined;
+  if (crawlDepth !== undefined) {
+    const fetcher = crawlFetcher ?? createDefaultDiscoveryFetcher(browser);
+    discovery = await discoverSitePages({ seeds: targets, depth: crawlDepth, fetcher });
+    targets = discovery.urls;
+    // Human discovery line: printed only when NOT --json so --json stdout stays
+    // a single parseable JSON object (the JSON `discovery` field carries the
+    // same info). Printed immediately after discovery completes.
+    if (!options.json) {
+      console.log(
+        `[ZeroVisual] Site discovery (depth ${crawlDepth}): source=${discovery.source}, ${discovery.urls.length} page(s) to audit${
+          discovery.capped ? ` (capped at ${DEFAULT_DISCOVERY_MAX_PAGES})` : ''
+        }.`
+      );
+    }
+  }
+  const testIds = assignUniqueTestIds(targets);
 
   const failures: FailureEntry[] = [];
   const allViolations: HeuristicViolation[] = [];
@@ -405,7 +491,7 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
     // with any failed page loud-fails below instead of emitting a false green.
     if (failedPages.length === 0) {
       if (options.json) {
-        if (targets.length === 1) {
+        if (targets.length === 1 && crawlDepth === undefined) {
           // Single-target --json shape: byte-for-byte backward compatible.
           console.log(
             JSON.stringify(
@@ -452,6 +538,9 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
           //               viewports live in each FailureEntry inside the payload;
           //               a top-level concatenated array would be lossy/ambiguous)
           //   add      -> pages[] (per-page url/testId/counts/status), totalViolations
+          // Crawl runs (--crawl) always use this multi shape even for a single
+          // discovered page, and carry a stdout-only `discovery` metadata field
+          // (the on-disk design-qa-ready.json payload schema is unchanged).
           console.log(
             JSON.stringify(
               {
@@ -460,6 +549,16 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
                 targetProvider: provider,
                 tileDimensions: validated.tileDimensions,
                 pages: pagesSummary,
+                ...(discovery
+                  ? {
+                      discovery: {
+                        source: discovery.source,
+                        depth: crawlDepth,
+                        discoveredCount: discovery.urls.length,
+                        capped: discovery.capped
+                      }
+                    }
+                  : {}),
                 totalViolations: allViolations.length,
                 heuristicViolations: allViolations,
                 penpotDeltas: allPenpotDeltas,
@@ -471,8 +570,10 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
             )
           );
         }
-      } else if (targets.length === 1) {
-        // Single-target human line: byte-for-byte backward compatible.
+      } else if (targets.length === 1 && crawlDepth === undefined) {
+        // Single-target human line: byte-for-byte backward compatible. Crawl
+        // runs always take the multi "N page(s)" shape (AC1 ties them to the
+        // Increment 1 aggregation) even when discovery yields one page.
         console.log(
           `[ZeroVisual] Design QA audit complete for ${targets[0]}. Violations: ${allViolations.length}, Penpot deltas: ${allPenpotDeltas.length}, DESIGN.md deltas: ${allDesignMdDeltas.length}. Wrote: ${outputFile}`
         );
@@ -529,6 +630,16 @@ export const designQaCommand = defineCommand({
       default: '4',
       description: 'Maximum clustered 1-tile WebP violation crops per viewport (default: 4)'
     },
+    // NO default here (unlike maxCrops): citty fills declared defaults onto the
+    // args proxy, so a `default` would make args.crawl always defined and every
+    // explicit run would silently trigger discovery + multi-shape output. The
+    // `crawlDepth !== undefined` branch below is what keeps explicit runs
+    // byte-for-byte compatible (review nit #2).
+    crawl: {
+      type: 'string',
+      description:
+        'Automatically discover same-origin pages from the --url seed(s): sitemap-first (<origin>/sitemap.xml), then a bounded BFS link crawl up to this many hops (positive integer, e.g. --crawl 2). Capped at 25 pages.'
+    },
     output: {
       type: 'string',
       alias: 'o',
@@ -540,6 +651,17 @@ export const designQaCommand = defineCommand({
     json: jsonArg('Output concise JSON audit summary (with WebP file paths) to stdout')
   },
   async run({ args }) {
+    // Repeated --crawl flags: citty 0.1.6 collects repeated `type:'string'`
+    // flags into string[] at runtime (declared type stays string — the known
+    // citty gotcha). A crawl depth is one scalar; an array is a loud error here
+    // (pinned wording, review nit #4). Scalar values pass through raw — NaN and
+    // floats degrade to the runDesignQaCommand validation error downstream.
+    const rawCrawl = args.crawl as string | string[] | undefined;
+    if (Array.isArray(rawCrawl)) {
+      throw new Error(
+        '[ZeroVisual] design-qa: --crawl accepts a single value; repeated --crawl flags are not supported'
+      );
+    }
     const provider = TargetProviderSchema.parse(args.provider);
     const maxCrops = parseInt(String(args.maxCrops ?? '4'), 10);
     await runDesignQaCommand({
@@ -550,7 +672,10 @@ export const designQaCommand = defineCommand({
       outputDir: args.output,
       provider,
       lowTokenMode: args.lowTokenMode,
-      json: args.json
+      json: args.json,
+      // The `crawl` arg has NO default (unlike maxCrops): undefined means "no
+      // discovery" so explicit runs stay byte-for-byte compatible (nit #2).
+      crawlDepth: rawCrawl !== undefined ? Number(String(rawCrawl)) : undefined
     });
   }
 });

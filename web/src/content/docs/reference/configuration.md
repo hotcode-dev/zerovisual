@@ -84,6 +84,7 @@ npx zerovisual design-qa [options]
 | `--designMd` | | `string` | Auto-discovered | Optional path to `DESIGN.md` (auto-discovered in `./DESIGN.md`, `./.impeccable/DESIGN.md`, or `./docs/DESIGN.md` if omitted). |
 | `--penpot` | | `string` | `undefined` | Optional path to an exported Penpot SVG artboard, Penpot JSON, or W3C DTCG token file. |
 | `--maxCrops` | | `number` | `4` | Maximum number of clustered 1-tile `.webp` violation crops generated per viewport (in addition to the 1-tile viewport overview). |
+| `--crawl` | | `number` | *undefined* | Automatically discover same-origin pages from the `--url` seed(s): `<origin>/sitemap.xml` first, then a bounded BFS link-crawl fallback. A positive integer = link hops from the seed. Hard-capped at 25 pages. When omitted, only the explicit `--url` targets are audited. |
 | `--output` | `-o` | `string` | `'./test-results'` | Directory where `design-qa-ready.json` and `./artifacts/*.webp` tiles are written. |
 | `--provider` | `-p` | `string` | `'openai'` | Target vision provider (`openai`, `anthropic`, `gemini`, `gemma`, `qwen`, `llama`, `mistral`, `deepseek`, `local`). |
 | `--lowTokenMode` | | `boolean` | `false` | Enable aggressive low-token downscaling for design screenshots. |
@@ -102,6 +103,25 @@ npx zerovisual design-qa \
 ```
 
 In the comma-separated form each value is split on commas, while a repeated `--url` flag is always one atomic target and is never split — so a URL that legitimately contains a comma must use repeated flags. A segment that is not a parseable absolute URL fails loudly instead of being silently truncated. The default and `--json` stdout summaries report per-page violation counts plus a site-wide total, with `suggestedImpeccableCommands` aggregated across pages.
+
+### Site-wide page discovery (`--crawl`)
+
+Pass `--crawl <depth>` to turn the `--url` target(s) into discovery *seeds* and audit a whole site from one root URL, with no hand-built page list:
+
+1. **Sitemap first** — fetch `<origin>/sitemap.xml`. When it exists and parses as a `<urlset>`, its same-origin `<loc>` URLs (unioned with the seeds, which always stay first) become the audit set.
+2. **BFS fallback** — otherwise (or when the sitemap is missing/unparseable/has no same-origin entries), collect same-origin `a[href]` links from each seed page and follow them up to `<depth>` link hops. Seeds are hop 0; pages at hop `== depth` are audited but not expanded.
+
+Only same-origin `http(s)` URLs are fetched or audited — `mailto:`, `tel:`, `javascript:`, `data:`, and cross-origin/subdomain/port-mismatch links are skipped. Each distinct URL is audited exactly once (fragment-stripped dedup key), and the discovered set is hard-capped at 25 pages (`DEFAULT_DISCOVERY_MAX_PAGES`), counting the full audit set including seeds. The run summary reports the source, depth, discovered count, and whether the cap was hit — as a stdout-only `discovery` field in `--json` (the on-disk `design-qa-ready.json` payload schema is unchanged) and as a human `Site discovery (...)` line.
+
+```bash
+# Audit the root plus every same-origin page reachable within 2 link hops
+npx zerovisual design-qa \
+  --url http://localhost:3000 \
+  --crawl 2 \
+  --provider anthropic
+```
+
+A `--crawl` value that is not a positive integer (`0`, `-1`, `1.5`, `abc`, …) fails loudly with `[ZeroVisual] design-qa: invalid --crawl value: must be a positive integer (link hops, e.g. --crawl 2)` before the browser launches or any artifact is written. Repeating `--crawl` is not supported — pass a single depth.
 
 ### Exit behavior
 
