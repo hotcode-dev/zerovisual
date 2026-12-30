@@ -176,7 +176,7 @@ describe('Deterministic UI Heuristic Linter', () => {
       expect(violations.some(v => v.rule === 'ACCESSIBILITY')).toBe(true);
     });
 
-    it('should flag interactive elements with outline: none and no box-shadow alternative', () => {
+    it('flags interactive elements whose focused-state probe found no focus indicator', () => {
       const violations = lintElementHeuristics({
         selector: 'button.submit',
         tagName: 'button',
@@ -184,10 +184,34 @@ describe('Deterministic UI Heuristic Linter', () => {
         computedStyles: {
           outline: 'none',
           boxShadow: 'none'
+        },
+        signals: { focusIndicatorMissing: true }
+      });
+
+      // The violation is signal-driven (focused-state probe), so it must also
+      // describe the focused-state semantics, not rest-state outline removal.
+      const focusViolation = violations.find(v => v.rule === 'FOCUS_VISIBLE');
+      expect(focusViolation).toBeDefined();
+      expect(focusViolation?.actual).toContain('while focused');
+    });
+
+    it('does NOT flag plain interactive elements at rest: rest-state outline: none is the UA default, not author removal (zf-hdz-5d0bb4b4)', () => {
+      // Chromium computes outline-style: none at rest for EVERY element (the UA
+      // focus ring only exists in the focused state), so a rest-state check
+      // flagged every button/link/input. FOCUS_VISIBLE is signal-driven only.
+      const violations = lintElementHeuristics({
+        selector: 'button.submit',
+        tagName: 'button',
+        isInteractive: true,
+        computedStyles: {
+          outlineStyle: 'none',
+          outlineWidth: '3px',
+          outline: 'rgb(0, 0, 0) none 3px',
+          boxShadow: 'none'
         }
       });
 
-      expect(violations.some(v => v.rule === 'FOCUS_VISIBLE')).toBe(true);
+      expect(violations.some(v => v.rule === 'FOCUS_VISIBLE')).toBe(false);
     });
 
     it('should flag mobile layout horizontal overflow when element exceeds viewport width', () => {
