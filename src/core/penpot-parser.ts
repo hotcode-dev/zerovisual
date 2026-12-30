@@ -33,7 +33,7 @@ function normalizePropValue(prop: string, val: string): string {
   const trimmed = val.trim().toLowerCase();
 
   // Color normalization: if prop is a color, compare as rgb string
-  if (prop === 'backgroundColor' || prop === 'color' || prop === 'fill' || prop === 'stroke') {
+  if (prop === 'backgroundColor' || prop === 'color' || prop === 'stroke') {
     const c = parseColor(trimmed);
     return `rgb(${c.r}, ${c.g}, ${c.b})`;
   }
