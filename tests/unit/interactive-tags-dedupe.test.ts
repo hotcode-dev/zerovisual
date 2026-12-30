@@ -46,11 +46,14 @@ describe('INTERACTIVE_TAGS single source of truth (heuristic-linter + dom-extrac
     expect(m![0]).toContain('lintPageLevelHeuristics');
   });
 
-  it('plugs INTERACTIVE_TAGS through the evaluate args and uses it exactly once at the isInteractive call site, keeping the role=button clause', () => {
+  it('plugs INTERACTIVE_TAGS through the evaluate args at every evaluate callback that needs it, and uses it exactly once at the isInteractive call site, keeping the role=button clause', () => {
     // A bare INTERACTIVE_TAGS reference inside the evaluate callback throws
     // ReferenceError in the page realm (Playwright serializes only the callback
     // source), so the constant must be passed via the evaluate args object.
-    expect(count(extractor, /interactiveTags:\s*INTERACTIVE_TAGS/g), 'args-plumbing count').toBe(1);
+    // Two callbacks need it: auditPageHeuristics (isInteractive per element)
+    // and captureDomContext (FOCUS_VISIBLE focused-state probe gating,
+    // zf-hdz-5d0bb4b4) — both must receive the SAME constant via args.
+    expect(count(extractor, /interactiveTags:\s*INTERACTIVE_TAGS/g), 'args-plumbing count').toBe(2);
     expect(extractor).toContain("interactiveTags.includes(tag) || el.getAttribute('role') === 'button'");
     expect(count(extractor, /INTERACTIVE_TAGS\.includes\(tag\)/g), 'raw call-site count').toBe(0);
   });
