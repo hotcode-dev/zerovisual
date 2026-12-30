@@ -104,7 +104,10 @@ function collectAccessibility(el, tagName) {
   const inputType = el.type || undefined;
   let hasAssociatedLabel = false;
   if (['input', 'select', 'textarea'].includes(tagName)) {
-    if (el.id && document.querySelector('label[for="' + el.id + '"]')) hasAssociatedLabel = true;
+    // Use el.labels, NOT document.querySelector('label[for="…"]'): an id
+    // containing a double quote (valid per HTML5) would build an invalid
+    // selector and throw inside the page realm, crashing the whole audit.
+    if (el.labels && el.labels.length > 0) hasAssociatedLabel = true;
     if (el.closest('label')) hasAssociatedLabel = true;
     if (ariaLabel || ariaLabelledBy) hasAssociatedLabel = true;
   }

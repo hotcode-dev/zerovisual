@@ -371,6 +371,92 @@ describe('Deterministic UI Heuristic Linter', () => {
       expect(hard).toBeDefined();
     });
 
+    it('should not flag a soft oklch color-first box-shadow as a glow (geometry parser strips oklch components)', () => {
+      // 'oklch(0.7 0.2 250) 0px 4px 12px' is offset-x 0, offset-y 4px, blur 12px — a soft elevation
+      // shadow. Un-stripped oklch components (0.7, 0.2, 250) shift the positional indices and fire
+      // the glow branch as a false positive.
+      const violations = lintElementHeuristics({
+        selector: 'div.soft-oklch-card',
+        tagName: 'div',
+        computedStyles: {
+          boxShadow: 'oklch(0.7 0.2 250) 0px 4px 12px'
+        }
+      });
+      expect(violations.some(v => v.rule === 'DARK_GLOW')).toBe(false);
+    });
+
+    it('should flag a hard-offset oklch box-shadow as hard offset, not a chromatic glow', () => {
+      // 'oklch(0.6 0.2 250) 4px 4px 0px' is a neobrutalist hard offset (4px/4px, blur 0). The
+      // un-stripped oklch token used to corrupt blur to 250, misclassifying it as a glow.
+      const violations = lintElementHeuristics({
+        selector: 'div.hard-oklch-card',
+        tagName: 'div',
+        computedStyles: {
+          boxShadow: 'oklch(0.6 0.2 250) 4px 4px 0px'
+        }
+      });
+      const hard = violations.find(v => v.rule === 'DARK_GLOW' && v.actual.includes('hard offset box-shadow'));
+      expect(hard).toBeDefined();
+      // The glow branch must not fire: 4px offsets fail the near-zero-offset condition.
+      expect(violations.some(v => v.rule === 'DARK_GLOW' && !v.actual.includes('hard offset'))).toBe(false);
+    });
+
+    it('should flag a chromatic glow box-shadow whose color is written in oklch', () => {
+      // 'oklch(0.6 0.2 250) 0px 0px 12px' is a zero-offset chromatic halo (blur 12px >= 8).
+      const violations = lintElementHeuristics({
+        selector: 'div.glow-oklch-card',
+        tagName: 'div',
+        computedStyles: {
+          boxShadow: 'oklch(0.6 0.2 250) 0px 0px 12px'
+        }
+      });
+      const glow = violations.find(v => v.rule === 'DARK_GLOW');
+      expect(glow).toBeDefined();
+      // Glow-branch evidence is 'box-shadow: ...'; the hard-offset branch would emit 'hard offset box-shadow: ...'.
+      expect(glow?.actual).toMatch(/^box-shadow: /);
+      expect(glow?.actual).not.toContain('hard offset');
+    });
+
+    it('should not flag a soft oklab color-first box-shadow as a glow (geometry parser strips oklab components)', () => {
+      const violations = lintElementHeuristics({
+        selector: 'div.soft-oklab-card',
+        tagName: 'div',
+        computedStyles: {
+          boxShadow: 'oklab(0.7 0.1 -0.1) 0px 4px 12px'
+        }
+      });
+      expect(violations.some(v => v.rule === 'DARK_GLOW')).toBe(false);
+    });
+
+    it('should flag a chromatic glow box-shadow written with oklab color (false negative regression)', () => {
+      // 'oklab(0.7 0.1 -0.1) 0px 0px 12px' is a true zero-offset glow. Un-stripped oklab components
+      // used to corrupt blur to 0.1 (< 8), silently dropping the violation.
+      const violations = lintElementHeuristics({
+        selector: 'div.glow-oklab-card',
+        tagName: 'div',
+        computedStyles: {
+          boxShadow: 'oklab(0.7 0.1 -0.1) 0px 0px 12px'
+        }
+      });
+      const glow = violations.find(v => v.rule === 'DARK_GLOW');
+      expect(glow).toBeDefined();
+      expect(glow?.actual).toMatch(/^box-shadow: /);
+      expect(glow?.actual).not.toContain('hard offset');
+    });
+
+    it('should flag a hard-offset oklab box-shadow as hard offset, not a chromatic glow', () => {
+      const violations = lintElementHeuristics({
+        selector: 'div.hard-oklab-card',
+        tagName: 'div',
+        computedStyles: {
+          boxShadow: 'oklab(0.7 0.1 -0.1) 4px 4px 0px'
+        }
+      });
+      const hard = violations.find(v => v.rule === 'DARK_GLOW' && v.actual.includes('hard offset box-shadow'));
+      expect(hard).toBeDefined();
+      expect(violations.some(v => v.rule === 'DARK_GLOW' && !v.actual.includes('hard offset'))).toBe(false);
+    });
+
     it('should detect NESTED_CARDS, ICON_TILE_STACK, BANNED_EYEBROW, and EMOJI_ICON', () => {
       const violations = lintElementHeuristics({
         selector: 'div.inner-feature-card',

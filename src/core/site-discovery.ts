@@ -1,4 +1,5 @@
 import { XMLParser } from 'fast-xml-parser';
+import { normKey, originOf } from './url-keys.js';
 
 /**
  * Site-wide page discovery for `design-qa --crawl` (Increment 2).
@@ -55,34 +56,6 @@ export interface DiscoverSitePagesOptions {
   /** Audit-set bound; defaults to {@link DEFAULT_DISCOVERY_MAX_PAGES}. Injectable for tests. */
   maxPages?: number;
   fetcher: DiscoveryFetcher;
-}
-
-/**
- * Normalized dedup key for a URL: parse + strip fragment + `.href` (which adds
- * the trailing slash a bare origin needs: `new URL('http://a.test').href ===
- * 'http://a.test/'`). Dedup sets MUST be keyed by this on BOTH sides — raw seed
- * strings would miss the normalized self-link `'/' -> 'http://a.test/'` and
- * double-audit the root (review round 1, Defect 1). Unparseable URLs keep
- * their raw string as the key.
- */
-function normKey(url: string): string {
-  try {
-    const u = new URL(url);
-    u.hash = '';
-    return u.href;
-  } catch {
-    return url;
-  }
-}
-
-/** Origin (`scheme://host[:port]`, path dropped) of an absolute URL, or null if unparseable. */
-function originOf(url: string): string | null {
-  try {
-    const parsed = new URL(url);
-    return `${parsed.protocol}//${parsed.host}`;
-  } catch {
-    return null;
-  }
 }
 
 /**
