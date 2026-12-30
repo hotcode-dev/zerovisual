@@ -214,25 +214,25 @@ export async function captureDomContext(
         el = document.body;
       }
 
-      const resolvedSelector = el
-        ? getCssSelector(el, { skipNgClasses: true, maxClasses: Infinity, specialCaseBodyHtml: true })
-        : 'body';
-      const tagName = el ? el.tagName.toLowerCase() : 'body';
-      const styles = el ? window.getComputedStyle(el) : null;
+      const resolvedSelector = getCssSelector(el, {
+        skipNgClasses: true,
+        maxClasses: Infinity,
+        specialCaseBodyHtml: true
+      });
+      const tagName = el.tagName.toLowerCase();
+      const styles = window.getComputedStyle(el);
 
       const computed: Record<string, string> = {};
-      if (styles) {
-        for (const prop of allowedProps) {
-          computed[prop] = styles[prop as any] || '';
-        }
+      for (const prop of allowedProps) {
+        computed[prop] = styles[prop as any] || '';
       }
 
       const effectiveBg = applyEffectiveBgFallback(computed, el);
 
-      const rect = el ? el.getBoundingClientRect() : null;
+      const rect = el.getBoundingClientRect();
       const boundingBox = rect ? rectToBBox(rect) : undefined;
 
-      const accessibility = el ? collectAccessibility(el, tagName) : undefined;
+      const accessibility = collectAccessibility(el, tagName);
 
       // FOCUS_VISIBLE decision signal: rest-state computed styles cannot
       // observe author outline removal (Chromium computes outline-style: none
