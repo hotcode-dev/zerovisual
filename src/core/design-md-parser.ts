@@ -89,8 +89,9 @@ export function parseDesignMd(markdownContent: string): DesignMdSpec {
   const colorMatches = [
     ...(markdownContent.match(HEX_COLOR_RE) ?? []),
     ...(markdownContent.match(/rgba?\(\s*\d+[\s,]+\d+[\s,]+\d+(?:[\s,/]+[\d.]+%?)?\s*\)/gi) ?? []),
-    ...(markdownContent.match(/hsla?\(\s*[\d.]+(?:deg)?[\s,]+[\d.]+%[\s,]+[\d.]+%(?:[\s,/]+[\d.]+%?)?\s*\)/gi) ?? []),
-    ...(markdownContent.match(/oklch\(\s*[\d.]+%?[\s,]+[\d.]+[\s,]+[\d.]+(?:deg)?(?:[\s,/]+[\d.]+%?)?\s*\)/gi) ?? []),
+    ...(markdownContent.match(/hsla?\(\s*-?[\d.]+(?:deg)?[\s,]+[\d.]+%[\s,]+[\d.]+%(?:[\s,/]+[\d.]+%?)?\s*\)/gi) ?? []),
+    ...(markdownContent.match(/oklch\(\s*[\d.]+%?[\s,]+-?[\d.]+[\s,]+-?[\d.]+(?:deg)?(?:[\s,/]+[\d.]+%?)?\s*\)/gi) ??
+      []),
     ...(markdownContent.match(/oklab\(\s*[\d.]+%?[\s,]+[-\d.]+[\s,]+[-\d.]+(?:[\s,/]+[\d.]+%?)?\s*\)/gi) ?? [])
   ];
 

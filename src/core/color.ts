@@ -140,9 +140,9 @@ export function parseColor(colorStr: string): RgbColor {
     return { r, g, b, a };
   }
 
-  // hsl(...) or hsla(...) format
+  // hsl(...) or hsla(...) format (hue may be negative per CSS Color 4; s/l stay unsigned)
   const hslMatch = str.match(
-    /^hsla?\s*\(\s*([\d.]+)(?:deg)?[\s,]+([\d.]+)%[\s,]+([\d.]+)%(?:[\s,/]+([\d.]+%?))?\s*\)$/
+    /^hsla?\s*\(\s*(-?[\d.]+)(?:deg)?[\s,]+([\d.]+)%[\s,]+([\d.]+)%(?:[\s,/]+([\d.]+%?))?\s*\)$/
   );
   if (hslMatch) {
     const h = parseFloat(hslMatch[1]!);
@@ -153,9 +153,9 @@ export function parseColor(colorStr: string): RgbColor {
     return { r, g, b, a };
   }
 
-  // oklch(...) format: oklch(L C H [/ a])
+  // oklch(...) format: oklch(L C H [/ a]) — chroma and hue may be negative per CSS Color 4
   const oklchMatch = str.match(
-    /^oklch\s*\(\s*([\d.]+%?)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:deg)?(?:[\s,/]+([\d.]+%?))?\s*\)$/
+    /^oklch\s*\(\s*([\d.]+%?)[\s,]+(-?[\d.]+)[\s,]+(-?[\d.]+)(?:deg)?(?:[\s,/]+([\d.]+%?))?\s*\)$/
   );
   if (oklchMatch) {
     const L = parseMaybePercentToken(oklchMatch[1]!);
