@@ -364,7 +364,6 @@
     let customFileBytes = 0;
 
     function update() {
-      if (!providerSelect || !diffWidthInput || !diffHeightInput) return;
       const provider = providerSelect.value;
       const diffW = parseInt(diffWidthInput.value, 10);
       const diffH = parseInt(diffHeightInput.value, 10);
@@ -404,7 +403,7 @@
     }
 
     function handleFile(file: File) {
-      if (!file || !file.type.startsWith('image/') || !diffWidthInput || !diffHeightInput) return;
+      if (!file || !file.type.startsWith('image/')) return;
       customFileBytes = file.size;
       const reader = new FileReader();
       reader.onload = (e) => {
