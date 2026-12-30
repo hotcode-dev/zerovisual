@@ -429,6 +429,16 @@ export interface SlopAndRenderSignals {
   isHiddenAtRest?: boolean;
   occludedBySelector?: string;
   hasColumnOverflowImbalance?: boolean;
+  /**
+   * Focused-state focus-indicator probe result (set by the in-browser
+   * `probeFocusIndicator` helper in dom-extractor.ts): true only when the
+   * element can receive focus, matches :focus-visible, and shows no outline
+   * and no box-shadow ring WHILE FOCUSED. Rest-state computed styles cannot
+   * answer this question (Chromium computes outline-style: none at rest for
+   * every element), so FOCUS_VISIBLE is driven by this signal alone; an
+   * absent signal means "could not observe" and never flags.
+   */
+  focusIndicatorMissing?: boolean;
   ignoredRules?: string[];
 }
 
@@ -504,9 +514,13 @@ export function checkSurfaceAndColorSlop(input: LintElementInput): HeuristicViol
 
   if (boxShadow && boxShadow !== 'none') {
     const shadowColors = extractColorsFromCssValue(boxShadow);
-    // (?:px)? keeps unitless-zero lengths (valid CSS) so geometry stays positionally aligned
+    // (?:px)? keeps unitless-zero lengths (valid CSS); the strip alternation mirrors
+    // extractColorsFromCssValue's color formats (rgb/hsl/oklch/oklab/hex) so only lengths
+    // remain and the positional geometry indices stay aligned.
     const pxTokens = (
-      boxShadow.replace(/rgba?\([^)]+\)|hsla?\([^)]+\)|#[0-9a-fA-F]{3,8}/gi, '').match(/-?\d+(?:\.\d+)?(?:px)?/g) ?? []
+      boxShadow
+        .replace(/rgba?\([^)]+\)|hsla?\([^)]+\)|oklch\([^)]+\)|oklab\([^)]+\)|#[0-9a-fA-F]{3,8}/gi, '')
+        .match(/-?\d+(?:\.\d+)?(?:px)?/g) ?? []
     ).map(t => Math.abs(parseFloat(t)));
     const offsetX = pxTokens[0] ?? 0;
     const offsetY = pxTokens[1] ?? 0;
@@ -912,25 +926,20 @@ export function lintElementHeuristics(input: LintElementInput): HeuristicViolati
     add('TYPOGRAPHY_SCALE', v.expected, v.actual);
   }
 
-  // 5. Focus visibility check on interactive elements
-  if (isTargetInteractive) {
-    const outlineStyle = computedStyles.outlineStyle;
-    const outlineWidth = computedStyles.outlineWidth;
-    const outline = computedStyles.outline;
-    const boxShadow = computedStyles.boxShadow;
-
-    const removesOutline = outlineStyle === 'none' || outlineWidth === '0px' || outline === 'none' || outline === '0';
-
-    const hasBoxShadowAlternative =
-      boxShadow && boxShadow !== 'none' && boxShadow !== 'rgba(0, 0, 0, 0)' && boxShadow.trim() !== '';
-
-    if (removesOutline && !hasBoxShadowAlternative) {
-      add(
-        'FOCUS_VISIBLE',
-        'visible focus ring indicator (outline or box-shadow)',
-        'outline removed without box-shadow ring alternative'
-      );
-    }
+  // 5. Focus visibility check on interactive elements.
+  // Rest-state computed styles CANNOT distinguish an author-removed outline
+  // from the browser default: Chromium computes outline-style: none at rest
+  // for EVERY element (the UA focus ring only exists in the focused state),
+  // so a rest-state check would flag every button/link/input on every page.
+  // The decision therefore comes exclusively from the in-browser focused-state
+  // probe (probeFocusIndicator in dom-extractor.ts), reported as
+  // signals.focusIndicatorMissing. An absent/false signal never flags.
+  if (isTargetInteractive && signals?.focusIndicatorMissing === true) {
+    add(
+      'FOCUS_VISIBLE',
+      'visible focus ring indicator (outline or box-shadow) when the element is focused',
+      'no visible focus indicator while focused: outline removed without box-shadow ring alternative'
+    );
   }
 
   // 6. Mobile layout overflow check

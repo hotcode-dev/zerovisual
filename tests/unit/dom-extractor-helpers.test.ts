@@ -29,6 +29,7 @@ function makeEl(
     rect?: FakeRect;
     parentElement?: any;
     closestLabel?: boolean;
+    labels?: any[];
   } = {}
 ): any {
   const tag = over.tag ?? 'div';
@@ -37,6 +38,7 @@ function makeEl(
   return {
     tagName: tag.toUpperCase(),
     id: over.id ?? '',
+    labels: over.labels,
     getAttribute: (name: string) => (name in attrs ? attrs[name] : null),
     classList: over.classes ?? [],
     innerText: over.innerText,
@@ -77,11 +79,31 @@ function makeFakeWindow(scrollX: number, scrollY: number): any {
   };
 }
 
-function makeFakeDocument(bodyEl: any, labelTargets: string[], allElements: any[] = []): any {
+/**
+ * Mimics a real browser's CSS selector parsing strictness: inside a
+ * double-quoted attribute value a raw `"` terminates the string, so a selector
+ * like `label[for="we"ird"]` — built by interpolating an unescaped element id
+ * — is a SyntaxError. The pre-fix collectAccessibility built exactly this for
+ * quote-containing ids and crashed the whole design-qa run (zf-hdz-0c386bf8).
+ */
+function assertBrowserValidSelector(sel: string): void {
+  const start = sel.indexOf('="');
+  if (start === -1) return;
+  let i = start + 2;
+  while (i < sel.length && sel[i] !== '"') {
+    i += sel[i] === '\\' ? 2 : 1;
+  }
+  const rest = sel.slice(i + 1);
+  if (i >= sel.length || (rest !== '' && !/^\s*\]/.test(rest))) {
+    throw new SyntaxError(`Failed to execute 'querySelector' on 'Document': '${sel}' is not a valid selector.`);
+  }
+}
+
+function makeFakeDocument(bodyEl: any, allElements: any[] = []): any {
   return {
     body: bodyEl,
     querySelector: (sel: string) => {
-      if (labelTargets.includes(sel)) return { tag: 'label' };
+      assertBrowserValidSelector(sel);
       if (sel.startsWith('#')) {
         const byId = allElements.find(e => e.id === sel.slice(1));
         if (byId) return byId;
@@ -178,11 +200,24 @@ describe('BROWSER_BG_HELPERS_JS: collectAccessibility', () => {
     expect(result.hasAssociatedLabel).toBe(false);
   });
 
-  it('flags hasAssociatedLabel when a label[for] matches the input id', () => {
-    const doc = makeFakeDocument(makeEl({}), ['label[for="email"]']);
-    const { collectAccessibility } = instantiateHelpers(makeFakeWindow(0, 0), doc);
-    const el = makeEl({ tag: 'input', id: 'email', type: 'text' });
-    expect(collectAccessibility(el, 'input').hasAssociatedLabel).toBe(true);
+  it('flags hasAssociatedLabel when the control has associated labels (label[for=] or wrapping)', () => {
+    const { collectAccessibility } = instantiateHelpers(makeFakeWindow(0, 0), makeFakeDocument(makeEl({})));
+    const el = makeEl({ tag: 'input', id: 'email', type: 'text', labels: [{}] });
+    const result = collectAccessibility(el, 'input');
+    expect(result.hasAssociatedLabel).toBe(true);
+  });
+
+  it('REGRESSION (zf-hdz-0c386bf8): resolves label association for a quote-containing id without crashing', () => {
+    // An id like `we"ird` is valid HTML5. The pre-fix code interpolated it raw
+    // into `label[for="…"]`; the strict fake document rejects that selector
+    // with a SyntaxError, exactly like a real browser page realm did.
+    const { collectAccessibility } = instantiateHelpers(makeFakeWindow(0, 0), makeFakeDocument(makeEl({})));
+
+    const labeled = makeEl({ tag: 'input', id: 'we"ird', type: 'text', labels: [{}] });
+    expect(collectAccessibility(labeled, 'input').hasAssociatedLabel).toBe(true);
+
+    const unlabeled = makeEl({ tag: 'input', id: 'we"ird', type: 'text' });
+    expect(collectAccessibility(unlabeled, 'input').hasAssociatedLabel).toBe(false);
   });
 
   it('flags hasAssociatedLabel when the element is wrapped in a label', () => {
@@ -303,7 +338,7 @@ describe('captureDomContext wires shared helpers through the evaluate callback',
       rect: { x: -3.6, y: 2.7, width: 101.4, height: 40.6 },
       parentElement: body
     });
-    (globalThis as any).document = makeFakeDocument(body, [], [input]);
+    (globalThis as any).document = makeFakeDocument(body, [input]);
 
     const result = await captureDomContext(fakePage() as any, '#email');
 
@@ -332,7 +367,7 @@ describe('captureDomContext wires shared helpers through the evaluate callback',
       styles: { backgroundColor: 'rgb(1, 2, 3)' },
       rect: { x: 0, y: 0, width: 200, height: 50 }
     });
-    (globalThis as any).document = makeFakeDocument(body, [], [button]);
+    (globalThis as any).document = makeFakeDocument(body, [button]);
 
     const result = await captureDomContext(fakePage() as any, { x: 10, y: 10, width: 40, height: 40 });
 
@@ -352,7 +387,7 @@ describe('captureDomContext wires shared helpers through the evaluate callback',
   it('builds the shared-helper CSS selector for classed elements (ng- filtered, all classes kept)', async () => {
     const body = makeEl({ styles: { backgroundColor: 'rgb(10, 20, 30)' } });
     const div = makeEl({ tag: 'div', classes: ['a', 'b', 'ng-c', 'd'], parentElement: body });
-    (globalThis as any).document = makeFakeDocument(body, [], [div]);
+    (globalThis as any).document = makeFakeDocument(body, [div]);
 
     const result = await captureDomContext(fakePage() as any, 'div');
 
@@ -385,7 +420,7 @@ describe('auditPageHeuristics wires shared helpers through the evaluate callback
       attrs: { alt: 'Logo', src: 'https://example.com/logo.png' },
       rect: { x: -10, y: -10, width: 0.2, height: 0 }
     });
-    const document = makeFakeDocument(body, [], [para, input, img]);
+    const document = makeFakeDocument(body, [para, input, img]);
     (globalThis as any).document = document;
 
     const result = await auditPageHeuristics(
@@ -431,6 +466,33 @@ describe('auditPageHeuristics wires shared helpers through the evaluate callback
     expect(result.heuristicViolations).toEqual(expect.arrayContaining([]));
   });
 
+  it('REGRESSION (zf-hdz-0c386bf8): audits a quote-containing id without crashing; label association resolves', async () => {
+    // Pre-fix, interpolating `we"ird` into `label[for="…"]` threw a
+    // SyntaxError inside the page realm, aborting the whole audit run. The
+    // strict fake document reproduces that browser rejection.
+    const body = makeEl({ styles: { backgroundColor: 'rgb(10, 20, 30)' } });
+    const input = makeEl({
+      tag: 'input',
+      id: 'we"ird',
+      type: 'text',
+      labels: [{}],
+      rect: { x: 0, y: 0, width: 200, height: 32 }
+    });
+    (globalThis as any).document = makeFakeDocument(body, [input]);
+
+    const result = await auditPageHeuristics(
+      {
+        evaluate: async (fn: any, args: any) => runInBrowserRealm(fn, args),
+        locator: () => ({ first: () => ({ ariaSnapshot: async () => 'snap' }) })
+      } as any,
+      {}
+    );
+
+    expect(result.elementsData).toHaveLength(1);
+    expect(result.elementsData[0].accessibility?.hasAssociatedLabel).toBe(true);
+    expect(result.elementsData[0].accessibility?.inputType).toBe('text');
+  });
+
   it('builds the shared-helper CSS selector for audited elements (first two classes, no ng- filter)', async () => {
     const body = makeEl({ styles: { backgroundColor: 'rgb(10, 20, 30)' } });
     const box = makeEl({
@@ -438,7 +500,7 @@ describe('auditPageHeuristics wires shared helpers through the evaluate callback
       classes: ['alpha', 'beta', 'gamma', 'ng-h'],
       styles: { overflow: 'hidden' }
     });
-    (globalThis as any).document = makeFakeDocument(body, [], [box]);
+    (globalThis as any).document = makeFakeDocument(body, [box]);
 
     const result = await auditPageHeuristics(
       {

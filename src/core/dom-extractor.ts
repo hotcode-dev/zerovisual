@@ -104,7 +104,10 @@ function collectAccessibility(el, tagName) {
   const inputType = el.type || undefined;
   let hasAssociatedLabel = false;
   if (['input', 'select', 'textarea'].includes(tagName)) {
-    if (el.id && document.querySelector('label[for="' + el.id + '"]')) hasAssociatedLabel = true;
+    // Use el.labels, NOT document.querySelector('label[for="…"]'): an id
+    // containing a double quote (valid per HTML5) would build an invalid
+    // selector and throw inside the page realm, crashing the whole audit.
+    if (el.labels && el.labels.length > 0) hasAssociatedLabel = true;
     if (el.closest('label')) hasAssociatedLabel = true;
     if (ariaLabel || ariaLabelledBy) hasAssociatedLabel = true;
   }
@@ -122,6 +125,45 @@ function getCssSelector(el, opts) {
   if (maxClasses > 0) classes = classes.slice(0, maxClasses);
   if (classes.length > 0) return tag + '.' + classes.join('.');
   return tag;
+}
+function probeFocusIndicator(el) {
+  // FOCUS_VISIBLE cannot be decided from rest-state computed styles: Chromium
+  // computes outline-style: none at rest for EVERY element (the UA focus ring
+  // only exists in the focused state), which would flag every button/link/input.
+  // Probe the focused state instead: flag only when the element actually
+  // receives focus, matches :focus-visible, and shows neither an outline nor a
+  // box-shadow ring WHILE FOCUSED. The previous focus state is restored so
+  // later screenshots/captures are unaffected. Returns undefined when the
+  // focused state cannot be observed (unfocusable element, missing
+  // :focus-visible support, ...) - callers must treat that as "no signal".
+  var prevActive = document.activeElement;
+  var missing;
+  try {
+    el.focus({ preventScroll: true });
+    if (document.activeElement === el && el.matches(':focus-visible')) {
+      var fs = window.getComputedStyle(el);
+      var outlineGone =
+        fs.outlineStyle === 'none' ||
+        fs.outlineWidth === '0px' ||
+        fs.outline === 'none' ||
+        fs.outline === '0';
+      var hasShadowRing =
+        fs.boxShadow && fs.boxShadow !== 'none' && fs.boxShadow !== 'rgba(0, 0, 0, 0)' && fs.boxShadow.trim() !== '';
+      missing = outlineGone && !hasShadowRing;
+    }
+  } catch (err) {
+    missing = undefined;
+  }
+  try {
+    if (prevActive && prevActive !== document.body) {
+      prevActive.focus({ preventScroll: true });
+    } else {
+      el.blur();
+    }
+  } catch (err) {
+    // best-effort focus restoration
+  }
+  return missing;
 }`;
 
 /**
@@ -148,12 +190,14 @@ export async function captureDomContext(
   }
 
   const evalResult = await page.evaluate(
-    ({ selector, point, allowedProps, bgHelpers }) => {
+    ({ selector, point, allowedProps, bgHelpers, interactiveTags }) => {
       let el: Element | null = null;
 
-      const { applyEffectiveBgFallback, rectToBBox, collectAccessibility, getCssSelector } = new Function(
-        bgHelpers + '; return { applyEffectiveBgFallback, rectToBBox, collectAccessibility, getCssSelector }'
-      )();
+      const { applyEffectiveBgFallback, rectToBBox, collectAccessibility, getCssSelector, probeFocusIndicator } =
+        new Function(
+          bgHelpers +
+            '; return { applyEffectiveBgFallback, rectToBBox, collectAccessibility, getCssSelector, probeFocusIndicator }'
+        )();
 
       if (point) {
         el = document.elementFromPoint(point.x, point.y);
@@ -189,6 +233,13 @@ export async function captureDomContext(
 
       const accessibility = el ? collectAccessibility(el, tagName) : undefined;
 
+      // FOCUS_VISIBLE decision signal: rest-state computed styles cannot
+      // observe author outline removal (Chromium computes outline-style: none
+      // at rest for every element), so probe the focused state. Only
+      // interactive elements can ever be flagged, so probe just those.
+      const isInteractiveTarget = interactiveTags.includes(tagName) || el.getAttribute('role') === 'button';
+      const focusIndicatorMissing = isInteractiveTarget ? probeFocusIndicator(el) : undefined;
+
       return {
         resolvedSelector,
         tagName,
@@ -196,10 +247,21 @@ export async function captureDomContext(
         boundingBox,
         viewportWidth: window.innerWidth,
         effectiveBg,
-        accessibility
+        accessibility,
+        focusIndicatorMissing
       };
     },
-    { selector: targetSelector, point, allowedProps: ALLOWED_STYLE_PROPS, bgHelpers: BROWSER_BG_HELPERS_JS }
+    // interactiveTags travels through the evaluate args (not a module-scope
+    // reference): Playwright serializes only the callback's source, so module
+    // bindings do not exist in the page realm (see the BROWSER_BG_HELPERS_JS
+    // note above).
+    {
+      selector: targetSelector,
+      point,
+      allowedProps: ALLOWED_STYLE_PROPS,
+      bgHelpers: BROWSER_BG_HELPERS_JS,
+      interactiveTags: INTERACTIVE_TAGS
+    }
   );
 
   let ariaSnapshot = '';
@@ -231,7 +293,10 @@ export async function captureDomContext(
     boundingBox: evalResult.boundingBox,
     accessibility: evalResult.accessibility,
     designMd: options.designMd,
-    signals: options.ignoreRules ? { ignoredRules: options.ignoreRules } : undefined
+    signals: {
+      ...(options.ignoreRules ? { ignoredRules: options.ignoreRules } : {}),
+      ...(evalResult.focusIndicatorMissing === true ? { focusIndicatorMissing: true } : {})
+    }
   });
 
   return {
@@ -267,11 +332,17 @@ export async function auditPageHeuristics(
 
   const rawEvaluated = await page.evaluate(
     ({ allowedProps, bgHelpers, interactiveTags }) => {
-      const { getEffectiveBg, applyEffectiveBgFallback, rectToBBox, collectAccessibility, getCssSelector } =
-        new Function(
-          bgHelpers +
-            '; return { getEffectiveBg, applyEffectiveBgFallback, rectToBBox, collectAccessibility, getCssSelector }'
-        )();
+      const {
+        getEffectiveBg,
+        applyEffectiveBgFallback,
+        rectToBBox,
+        collectAccessibility,
+        getCssSelector,
+        probeFocusIndicator
+      } = new Function(
+        bgHelpers +
+          '; return { getEffectiveBg, applyEffectiveBgFallback, rectToBBox, collectAccessibility, getCssSelector, probeFocusIndicator }'
+      )();
       const candidates = Array.from(
         document.querySelectorAll(
           'button, a, input, select, textarea, [role="button"], img, p, h1, h2, h3, h4, h5, h6, li, div, section, article, aside, header, footer, nav, span'
@@ -476,10 +547,16 @@ export async function auditPageHeuristics(
           }
         }
 
+        const isInteractiveEl = interactiveTags.includes(tag) || el.getAttribute('role') === 'button';
+        // FOCUS_VISIBLE decision signal: focused-state probe (rest-state
+        // computed styles cannot observe author outline removal — Chromium
+        // computes outline-style: none at rest for every element).
+        const focusIndicatorMissing = isInteractiveEl ? probeFocusIndicator(el) : undefined;
+
         return {
           selector: getCssSelector(el, { skipNgClasses: false, maxClasses: 2, specialCaseBodyHtml: false }),
           tagName: tag,
-          isInteractive: interactiveTags.includes(tag) || el.getAttribute('role') === 'button',
+          isInteractive: isInteractiveEl,
           computedStyles: computed,
           effectiveBg,
           viewportWidth,
@@ -496,6 +573,7 @@ export async function auditPageHeuristics(
             hasUnintendedTextOverflow,
             isHiddenAtRest,
             hasColumnOverflowImbalance,
+            focusIndicatorMissing,
             ignoredRules: collectIgnoredRules(el)
           }
         };
