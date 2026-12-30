@@ -122,8 +122,6 @@ export function parsePenpotSvg(svgContent: string): PenpotNodeToken[] {
         selector = `.${String(className).trim().split(/\s+/).join('.')}`;
       } else if (name) {
         selector = `[data-name="${name}"]`;
-      } else {
-        selector = tagName;
       }
 
       nodes.push({
