@@ -5,13 +5,68 @@ import sharp from 'sharp';
 import { makePng } from '../helpers/make-png.js';
 import { makeTmpDir, cleanupTmpDirs } from '../helpers/tmp-dir.js';
 import {
+  defaultDiffPixelMatcher,
   detectDiffBoundingBox,
   optimizeImageForProvider,
   optimizeAndWriteCompanionImage,
   collectCompanionImages
 } from '../../src/core/image-optimizer.js';
+import { readRepoFile } from '../helpers/read-repo-file.js';
 
 describe('Model-Aware Image Optimizer', () => {
+  describe('defaultDiffPixelMatcher', () => {
+    // Pre-refactor 3-clause implementation, kept as the behavioral oracle
+    // for the exhaustive equivalence check below.
+    const legacyMatcher = (r: number, g: number, b: number, a: number): boolean => {
+      if (a === 0) return false;
+      const isRedDiff = r >= 190 && g <= 100 && b <= 120;
+      const isMagentaDiff = r >= 190 && g <= 100 && b >= 100;
+      const isHighSatRed = r >= 180 && r - g >= 80 && r - b >= 60;
+      return isRedDiff || isMagentaDiff || isHighSatRed;
+    };
+
+    it('is exhaustively equivalent to the pre-refactor 3-clause matcher', () => {
+      let mismatches = 0;
+      for (let r = 0; r < 256; r++) {
+        for (let g = 0; g < 256; g++) {
+          for (let b = 0; b < 256; b++) {
+            if (defaultDiffPixelMatcher(r, g, b, 255) !== legacyMatcher(r, g, b, 255)) {
+              mismatches++;
+            }
+          }
+        }
+      }
+      expect(mismatches).toBe(0);
+    });
+
+    it('matches red and magenta markers regardless of the blue channel', () => {
+      // Pure red and pure magenta both hit r >= 190 && g <= 100.
+      expect(defaultDiffPixelMatcher(255, 0, 0, 255)).toBe(true);
+      expect(defaultDiffPixelMatcher(255, 0, 255, 255)).toBe(true);
+      // b is irrelevant to the r,g match — every b in 0..255 must agree,
+      // including the values the old split's comments claimed to separate.
+      for (const b of [0, 100, 120, 121, 255]) {
+        expect(defaultDiffPixelMatcher(190, 100, b, 255)).toBe(true);
+      }
+    });
+
+    it('rejects low-saturation and below-threshold pixels', () => {
+      expect(defaultDiffPixelMatcher(100, 0, 0, 255)).toBe(false); // r < 180
+      expect(defaultDiffPixelMatcher(200, 140, 0, 255)).toBe(false); // g > 100, r - g < 80
+      expect(defaultDiffPixelMatcher(189, 101, 140, 255)).toBe(false); // r < 190, r - b < 60
+    });
+
+    it('short-circuits on fully transparent pixels', () => {
+      expect(defaultDiffPixelMatcher(255, 0, 0, 0)).toBe(false);
+    });
+
+    it('source no longer carries the tautological b-split clauses', () => {
+      const src = readRepoFile('src/core/image-optimizer.ts');
+      expect(src).not.toContain('isMagentaDiff');
+      expect(src).not.toContain('b <= 120');
+    });
+  });
+
   describe('detectDiffBoundingBox', () => {
     it('should detect minimal bounding box with 32px padding on synthetic 1920x1080 diff', async () => {
       // Create white 1920x1080 canvas
@@ -35,6 +90,24 @@ describe('Model-Aware Image Optimizer', () => {
       expect(result.boundingBox.height).toBe(114);
       expect(result.diffPixelCount).toBe(100 * 50);
       expect(result.diffPixelRatio).toBeGreaterThan(0);
+    });
+
+    it('detects a pure-magenta diff patch via the default matcher', async () => {
+      // #ff00ff only satisfies r >= 190 && g <= 100 — the collapsed clause
+      // must still catch it end-to-end (the old isRedDiff b <= 120 alone
+      // would have missed it).
+      const base = await makePng(200, 200, { r: 255, g: 255, b: 255 });
+      const magentaPatch = await makePng(40, 30, { r: 255, g: 0, b: 255 });
+
+      const diffImage = await sharp(base)
+        .composite([{ input: magentaPatch, left: 50, top: 60 }])
+        .png()
+        .toBuffer();
+
+      const result = await detectDiffBoundingBox(diffImage, 0);
+
+      expect(result.boundingBox).toEqual({ x: 50, y: 60, width: 40, height: 30 });
+      expect(result.diffPixelCount).toBe(40 * 30);
     });
 
     it('should clamp bounding box to boundaries when diff is near edges', async () => {
