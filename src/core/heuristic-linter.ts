@@ -514,9 +514,13 @@ export function checkSurfaceAndColorSlop(input: LintElementInput): HeuristicViol
 
   if (boxShadow && boxShadow !== 'none') {
     const shadowColors = extractColorsFromCssValue(boxShadow);
-    // (?:px)? keeps unitless-zero lengths (valid CSS) so geometry stays positionally aligned
+    // (?:px)? keeps unitless-zero lengths (valid CSS); the strip alternation mirrors
+    // extractColorsFromCssValue's color formats (rgb/hsl/oklch/oklab/hex) so only lengths
+    // remain and the positional geometry indices stay aligned.
     const pxTokens = (
-      boxShadow.replace(/rgba?\([^)]+\)|hsla?\([^)]+\)|#[0-9a-fA-F]{3,8}/gi, '').match(/-?\d+(?:\.\d+)?(?:px)?/g) ?? []
+      boxShadow
+        .replace(/rgba?\([^)]+\)|hsla?\([^)]+\)|oklch\([^)]+\)|oklab\([^)]+\)|#[0-9a-fA-F]{3,8}/gi, '')
+        .match(/-?\d+(?:\.\d+)?(?:px)?/g) ?? []
     ).map(t => Math.abs(parseFloat(t)));
     const offsetX = pxTokens[0] ?? 0;
     const offsetY = pxTokens[1] ?? 0;
