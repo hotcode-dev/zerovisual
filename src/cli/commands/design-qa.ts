@@ -281,9 +281,11 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
 
   // Parse Penpot tokens once (before the per-page loop) so each page can diff
   // against its OWN computed styles instead of a selector-colliding run-level
-  // merge (review round 0, Major #3).
+  // merge (review round 0, Major #3). No `fs.existsSync` re-check here: the
+  // loud-fail guard above already proved the path exists, and only synchronous
+  // work runs between the two, so the conjunct would always be true (dead code).
   let penpotTokens: PenpotNodeToken[] | undefined;
-  if (penpotPath && fs.existsSync(penpotPath)) {
+  if (penpotPath) {
     const content = fs.readFileSync(penpotPath, 'utf-8');
     const isSvg = penpotPath.endsWith('.svg') || content.trim().startsWith('<svg');
     penpotTokens = parsePenpotTokens(content, isSvg ? 'svg' : 'json');
