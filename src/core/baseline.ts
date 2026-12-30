@@ -3,35 +3,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { slugify } from './slug.js';
 import { HeuristicRuleSchema, type HeuristicRule, type HeuristicViolation } from './schema.js';
-
-/**
- * URL normalization helpers — intentionally mirrored (inlined) from the
- * module-private `normKey`/`originOf` in `site-discovery.ts` instead of being
- * imported: that file is outside this increment's allowed surface, and both
- * are tiny pure functions. Keep them in sync with site-discovery.ts — the
- * baseline keys/matches pages by the SAME normalized form the crawl dedup
- * uses, so raw spellings of one URL ('http://a.test' vs 'http://a.test/')
- * can never double-count.
- */
-function normKey(url: string): string {
-  try {
-    const u = new URL(url);
-    u.hash = '';
-    return u.href;
-  } catch {
-    return url;
-  }
-}
-
-/** Origin (`scheme://host[:port]`, path dropped) of an absolute URL, or null if unparseable. */
-function originOf(url: string): string | null {
-  try {
-    const parsed = new URL(url);
-    return `${parsed.protocol}//${parsed.host}`;
-  } catch {
-    return null;
-  }
-}
+import { normKey, originOf } from './url-keys.js';
 
 /**
  * Cross-run baseline persistence for `design-qa --compare` (Increment 3).
