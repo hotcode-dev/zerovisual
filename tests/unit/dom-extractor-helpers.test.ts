@@ -393,6 +393,24 @@ describe('captureDomContext wires shared helpers through the evaluate callback',
 
     expect(result.selector).toBe('div.a.b.d');
   });
+
+  it('carries cursor through the computed-styles map (tap-target wire, zf-hdz-84e293ed)', async () => {
+    // `cursor` must be extracted by the real captureDomContext callback so the
+    // TAP_TARGET cursor:pointer clause in lintElementHeuristics is live.
+    const body = makeEl({ styles: { backgroundColor: 'rgb(10, 20, 30)' } });
+    const tapDiv = makeEl({
+      tag: 'div',
+      id: 'tapme',
+      innerText: 'Tap me',
+      styles: { cursor: 'pointer' },
+      rect: { x: 0, y: 0, width: 40, height: 36 }
+    });
+    (globalThis as any).document = makeFakeDocument(body, [tapDiv]);
+
+    await captureDomContext(fakePage() as any, '#tapme');
+
+    expect(rawEvalResult.computedStyles.cursor).toBe('pointer');
+  });
 });
 
 describe('auditPageHeuristics wires shared helpers through the evaluate callback', () => {
@@ -512,5 +530,26 @@ describe('auditPageHeuristics wires shared helpers through the evaluate callback
 
     expect(result.elementsData).toHaveLength(1);
     expect(result.elementsData[0].selector).toBe('div.alpha.beta');
+  });
+
+  it('carries cursor through per-element computed styles (tap-target wire, zf-hdz-84e293ed)', async () => {
+    const body = makeEl({ styles: { backgroundColor: 'rgb(10, 20, 30)' } });
+    const tapDiv = makeEl({
+      tag: 'div',
+      classes: ['tap-target'],
+      styles: { overflow: 'hidden', cursor: 'pointer' },
+      rect: { x: 0, y: 0, width: 40, height: 36 }
+    });
+    (globalThis as any).document = makeFakeDocument(body, [tapDiv]);
+
+    const result = await auditPageHeuristics(
+      {
+        evaluate: async (fn: any, args: any) => runInBrowserRealm(fn, args),
+        locator: () => ({ first: () => ({ ariaSnapshot: async () => 'snap' }) })
+      } as any,
+      {}
+    );
+
+    expect(result.computedStylesMap['div.tap-target']?.cursor).toBe('pointer');
   });
 });
