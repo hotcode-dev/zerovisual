@@ -230,7 +230,7 @@ export async function captureDomContext(
       const effectiveBg = applyEffectiveBgFallback(computed, el);
 
       const rect = el.getBoundingClientRect();
-      const boundingBox = rect ? rectToBBox(rect) : undefined;
+      const boundingBox = rectToBBox(rect);
 
       const accessibility = collectAccessibility(el, tagName);
 
