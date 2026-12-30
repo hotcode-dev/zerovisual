@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:48d42567525e67d42d0e6dc1512a43aeb430a63e4164ee4979ec841089fb589b",
+  "pageVersion": "sha256:d0540355efc297de7c5ccfa71d442505b7b5efa3d44f3e19391662dbb2ab53e2",
   "claims": [
     {
       "id": "claim_c9f88002e9444c26b910f96b2000757c",
@@ -8,7 +8,7 @@
       "evidence": [
         {
           "resource": "repo://package.json#L1-L30",
-          "version": "repo-lines-v1:sha256:b11a7b783d0e6f37f95bf9a83562b12e485ab6e893a91ee099e8ce6d15150aca:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2ZmIwOGZkYTFhY2I5NTdiNjExNmJkMzc4MTFhMWZlNDFhMDE2MTFjMDYzMWVkYmY3ODZkNjg4OWEyN2E1NWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk2NGQ4YzA3MzQyOTg5MzEwMTU3NmQ4OGQ5OTEyN2U4OWQ2ODkxZDNiMTdlODlkZjAyZWM5YWU3MDcwNWQ4YmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxZmQ0MjQ0YjkxYTEyYTgzNWU1MjE1YmMxM2NlZGQyNTc5OThmNDU5ZTBiMGFjZWVhMGE0NjJlMGUzYTFlMDIifQ"
+          "version": "repo-lines-v1:sha256:61aae6580b0f7aee17ca017c4f967910679eaf4df349c5c9e4a6d95e0e7fea91:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2ZmIwOGZkYTFhY2I5NTdiNjExNmJkMzc4MTFhMWZlNDFhMDE2MTFjMDYzMWVkYmY3ODZkNjg4OWEyN2E1NWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk2NGQ4YzA3MzQyOTg5MzEwMTU3NmQ4OGQ5OTEyN2U4OWQ2ODkxZDNiMTdlODlkZjAyZWM5YWU3MDcwNWQ4YmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxZmQ0MjQ0YjkxYTEyYTgzNWU1MjE1YmMxM2NlZGQyNTc5OThmNDU5ZTBiMGFjZWVhMGE0NjJlMGUzYTFlMDIifQ"
         },
         {
           "resource": "repo://src/cli/version.ts#L1-L21",
@@ -49,15 +49,15 @@
       "statement": "Since #107/#109, regression and design-qa fail loudly (non-zero exit) when they cannot run instead of silently reporting success: regression exits non-zero with '[ZeroVisual] --input path does not exist: <dir>' when the --input directory is missing; design-qa exits non-zero with '[ZeroVisual] --penpot path does not exist: <path>' (or the --designMd variant) when an explicitly passed design-input file is missing, and — since #116 — with '[ZeroVisual] design-qa: invalid --crawl value: must be a positive integer (link hops, e.g. --crawl 2)' when --crawl is not a positive integer — all guarded before any mkdir, browser launch, or network. Navigation failure is per-target since #111: a single explicit --url target (no --crawl) that still will not load after both the load and domcontentloaded attempts throws '[ZeroVisual] design-qa: failed to navigate to <url> (<reason>) — audit aborted' and writes nothing; a multi-target (or crawl) run records each failed page, continues auditing the remaining targets, then exits non-zero with '[ZeroVisual] design-qa: <n> of <m> page(s) failed to navigate: <url> (<reason>); ...' naming every failed URL joined '; ' (plus ' Partial results written to <file>.' when at least one page succeeded) — successful pages' payload and artifacts are already written, and an all-failed run writes nothing. An unparseable --url segment throws '[ZeroVisual] design-qa: invalid --url target (not a parseable absolute URL): <segment>' and a present-but-empty --url throws 'Invalid --url: no targets after parsing'. An existing-but-empty input dir and an omitted --designMd with no DESIGN.md candidate (drift check skipped) remain genuine clean results, so CI can no longer get a false green or false-clean audit from a check that never ran.",
       "evidence": [
         {
-          "resource": "repo://src/cli/commands/design-qa.ts#L196-L215",
+          "resource": "repo://src/cli/commands/design-qa.ts#L248-L267",
           "version": "repo-lines-v1:sha256:9feebb70d76459d389672a8a60e46fffc45e1ef9424af41b2a7ca720c69f9f68:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjYWNjOWY0NzgxNDQ0MTM5M2E0YjM2NzEyN2Y5ZjU4YzU1OTk1MDc5Y2NlYjdiZTA2MTk2MWYyY2M3MTY4MzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJkM2M0MmYzZTgxMTY4YzAwNzkwYTk0NTYzMGYyMDIyNWY5YjhhM2IyZDgwMzc0ZmJmN2E3Y2E0ZDdjMmEwM2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgzMjIyNjNlZDZiNGZjZjRhN2UzMjIxYzhkMWNiNzUwMDUzOWFkMjNkMDJlMjNiNTkwZDE4ZjJkMWI4NmJjMTYifQ"
         },
         {
-          "resource": "repo://src/cli/commands/design-qa.ts#L315-L325",
+          "resource": "repo://src/cli/commands/design-qa.ts#L369-L379",
           "version": "repo-lines-v1:sha256:ab62a2428c2c8b438e51f5e57d3c4e04dfe1a829cc11ac04b32509774afb1251:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgzZmRlNGM2MzEwOWExNzliMzhhMzczZTU4YzY1MTk4OWI4NTUwOTJkZDUzMTI5NWY2ZmQxNTQ2Mjc0MjNlMDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE5MmEzNGE0ZDJmNDEwZGIwZWRhNjI2ZTk5OTQ1YTkwYzE2YTI0YmY1NWFhNGYxMTFhNmI4NGQ0YWNjMWYzNWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUyMDJjOWExZDZiNzY2YWFkNzM3ZTY4NzM5YzhjNDI5NjU1YWM5MGFmY2MwMGM1YmIwYjE4OWFmMTM5ODgyYjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI3NjFkZGFmNDlmM2MwMzkzNjVhOGY5M2E1Y2ZlOTIwOTAxY2UwMzM0ZTIyNDdjMTExY2JhMjJkNGEwMjUwZWUifQ"
         },
         {
-          "resource": "repo://src/cli/commands/design-qa.ts#L600-L610",
+          "resource": "repo://src/cli/commands/design-qa.ts#L692-L702",
           "version": "repo-lines-v1:sha256:036858a096e1eab7ebd8f2ed557183814bc5bf5e3a7456730c6826634945b26b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMzMjVkNjM3MzU4MzBiMzNhNGY0NGJjYmMxYTczYTliNGQ4YzhjM2UxMmJhYzgwOTM1MDI0ZDZmYjg3MTdhNDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3ZWFkZmZlMjA1ODdiZmNhODM4MTZhMmYwZTcyZjY3MDljMzcwZDRjNzZlNmMwY2QwMzJlZGNlMmU5YzI3OGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBjMmMxNzFmMDdkYmQ5ZTI4MjBiZDJjNzlkZDJmZTEwYzcyNDM3Yjg5YTM3NGFlMzQ4NzAzMDI2NTdkYzMyZmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ0NThmZWYyODA4MmIyMzZjODkyNmYyNTViNzE3ZjRkOTcxMjA0MTI4MTYzNDJiYzhlNDNkY2FiYWNlMzhjMzIifQ"
         },
         {
@@ -69,6 +69,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-29T22:22:22.513Z"
+    "at": "2026-12-30T22:21:52.644Z"
   }
 }

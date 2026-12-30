@@ -6,7 +6,7 @@ tags: [quickstart, cli, commands, conventions, routing]
 openwiki_generated: true
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-29T22:22:22.513Z
+    at: 2026-12-30T22:21:52.644Z
 sources:
   - id: openwiki-source-5b54a58d1b51cd490b0e7162
     resource: repo://package.json
@@ -20,7 +20,7 @@ sources:
     resource: repo://src/cli/version.ts
   - id: openwiki-source-d1fbef09192ffbab6eff0bc2
     resource: repo://src/index.ts
-generated: { by: 'hermes', at: '2026-12-29T22:22:22.513Z' }
+generated: { by: 'hermes', at: '2026-12-30T22:21:52.644Z' }
 ---
 
 # Quickstart & Task Routing
@@ -34,7 +34,7 @@ ZeroVisual is a zero-API-key TypeScript npm package (`zerovisual`, ESM, node ≥
 | Install deps   | `npm ci` (single root `package.json`; worktrees ship without `node_modules`)           |
 | Build          | `npm run build` (tsup → `dist/`, library + CLI + reporter entries)                     |
 | Typecheck      | `npm run typecheck` (`tsc --noEmit`)                                                   |
-| Test           | `npm test` (vitest, `tests/**/*.test.ts`; 587 tests across 53 files)                   |
+| Test           | `npm test` (vitest, `tests/**/*.test.ts`; 674 tests across 61 files)                   |
 | Watch tests    | `npm run test:watch`                                                                   |
 | Precommit gate | `./.zerofactory/precommit.sh` (format → build → test; `install-hook` to wire into git) |
 | Docs site      | `npm run docs:dev` / `docs:build` / `docs:preview` (Astro/Starlight in `web/`)         |
@@ -46,12 +46,12 @@ Built to `dist/cli/index.js`, exposed as two npm bins (`zerovisual`, `zerovisual
 
 ```
 zerovisual regression [--input ./test-results] [--output DIR|FILE.json] [--provider openai|anthropic|gemini|local|qwen|gemma|llama|mistral|deepseek] [--lowTokenMode] [--padding 32] [--json]
-zerovisual design-qa --url <url>[,<url2>,...] [--penpot <svg|json>] [--designMd <path>] [--crawl <depth>] [--maxCrops 4] [--output DIR] [--provider ...] [--json]
+zerovisual design-qa --url <url>[,<url2>,...] [--penpot <svg|json>] [--designMd <path>] [--crawl <depth>] [--compare] [--maxCrops 4] [--output DIR] [--provider ...] [--json]
 zerovisual optimize <file-or-dir> [--output PATH] [--provider anthropic] [--quality 80] [--json]
 zerovisual estimate --width <w> --height <h> [--provider anthropic] [--lowTokenMode] [--json]
 ```
 
-Outputs: `triage-ready.json` (regression/reporter) and `design-qa-ready.json` (design-qa), both Zod-validated against `TriagePayloadSchema`; WebP artifacts under `<output>/artifacts/`. Regression's `--output` also accepts an exact `.json` file path — the payload is written there and artifacts land under `<dirname>/artifacts/`. For `optimize`, a single-file explicit `--output` is the exact output file unless it is an existing directory: an existing regular file is overwritten in place (no suffix appended), a missing path gains `.webp` only when it lacks the suffix (#114). Since #111, `design-qa --url` accepts one or more targets — a comma-separated list or repeated `--url` flags (each repeated entry is atomic, so a URL containing a comma must use repeated flags) — audited in one browser run with one `FailureEntry` per page and page-scoped artifacts; the multi-target `--json` shape adds `pages[]` + `totalViolations` and drops the top-level `url`/`viewports`, while a single `--url` stays byte-for-byte backward compatible. Since #116, `design-qa --crawl <depth>` turns the `--url` target(s) into discovery seeds — `<origin>/sitemap.xml` first, then a bounded same-origin BFS link crawl as fallback, hard-capped at 25 pages; crawl runs always use the multi-target output shape (even for a single discovered page) and `--json` adds a stdout-only `discovery` metadata field (`source`/`depth`/`discoveredCount`/`capped`), while explicit no-`--crawl` runs stay byte-for-byte unchanged. If any target fails to navigate, the run exits non-zero naming every failed URL (joined `"; "`) — successful pages' payload and artifacts are already written, and an all-failed run writes nothing. Since #107/#109, `regression` and `design-qa` fail loudly (non-zero exit) when they cannot run — a missing `--input` directory, an unreachable `--url`, or a missing explicit `--penpot`/`--designMd` file — instead of silently reporting success; an existing-but-empty input dir and an omitted `--designMd` (no DESIGN.md candidate → drift check skipped) remain genuine clean results, so CI can no longer get a false green or false-clean audit from a check that never ran.
+Outputs: `triage-ready.json` (regression/reporter) and `design-qa-ready.json` (design-qa), both Zod-validated against `TriagePayloadSchema`; WebP artifacts under `<output>/artifacts/`. Regression's `--output` also accepts an exact `.json` file path — the payload is written there and artifacts land under `<dirname>/artifacts/`. For `optimize`, a single-file explicit `--output` is the exact output file unless it is an existing directory: an existing regular file is overwritten in place (no suffix appended), a missing path gains `.webp` only when it lacks the suffix (#114). Since #111, `design-qa --url` accepts one or more targets — a comma-separated list or repeated `--url` flags (each repeated entry is atomic, so a URL containing a comma must use repeated flags) — audited in one browser run with one `FailureEntry` per page and page-scoped artifacts; the multi-target `--json` shape adds `pages[]` + `totalViolations` and drops the top-level `url`/`viewports`, while a single `--url` stays byte-for-byte backward compatible. Since #116, `design-qa --crawl <depth>` turns the `--url` target(s) into discovery seeds — `<origin>/sitemap.xml` first, then a bounded same-origin BFS link crawl as fallback, hard-capped at 25 pages; crawl runs always use the multi-target output shape (even for a single discovered page) and `--json` adds a stdout-only `discovery` metadata field (`source`/`depth`/`discoveredCount`/`capped`), while explicit no-`--crawl` runs stay byte-for-byte unchanged. Since #125, every `design-qa` run with at least one successful page also persists per-page heuristic-violation counts to `<output>/baselines/<siteKey>.json` (the site's latest audited state — latest-state semantics, plain runs included), and `--compare` diffs this run against that persisted baseline before refreshing it: per-page added/fixed/worsened rule deltas ride the human summary and a `compare` key of the `--json` output (present ONLY when `--compare` is set, so plain runs stay byte-for-byte compatible); a first run with no baseline (or a corrupt sidecar) skips the diff with a pinned note and still persists a fresh baseline. If any target fails to navigate, the run exits non-zero naming every failed URL (joined `"; "`) — successful pages' payload and artifacts are already written, and an all-failed run writes nothing. Since #107/#109, `regression` and `design-qa` fail loudly (non-zero exit) when they cannot run — a missing `--input` directory, an unreachable `--url`, or a missing explicit `--penpot`/`--designMd` file — instead of silently reporting success; an existing-but-empty input dir and an omitted `--designMd` (no DESIGN.md candidate → drift check skipped) remain genuine clean results, so CI can no longer get a false green or false-clean audit from a check that never ran.
 
 ## Where to read, by concern
 
