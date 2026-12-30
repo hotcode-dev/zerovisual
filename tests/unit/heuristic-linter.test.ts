@@ -254,6 +254,36 @@ describe('Deterministic UI Heuristic Linter', () => {
       expect(rules).toContain('SPACING_GRID');
       expect(rules).toContain('TAP_TARGET');
     });
+
+    it('flags TAP_TARGET for a cursor:pointer div under 44x44px on mobile (zf-hdz-84e293ed)', () => {
+      // Custom interactive elements marked only by cursor:pointer (not in
+      // INTERACTIVE_TAGS, no role=button) must still be tap-target checked:
+      // the third isTargetInteractive clause is live because `cursor` is now
+      // extracted by ALLOWED_STYLE_PROPS.
+      const violations = lintElementHeuristics({
+        selector: 'div.custom-tap',
+        tagName: 'div',
+        isMobileViewport: true,
+        boundingBox: { width: 36, height: 36 },
+        computedStyles: { cursor: 'pointer' }
+      });
+
+      const tap = violations.find(v => v.rule === 'TAP_TARGET');
+      expect(tap).toBeDefined();
+      expect(tap?.actual).toBe('36x36px');
+    });
+
+    it('does NOT flag TAP_TARGET for a small non-interactive div without cursor:pointer', () => {
+      const violations = lintElementHeuristics({
+        selector: 'div.plain',
+        tagName: 'div',
+        isMobileViewport: true,
+        boundingBox: { width: 36, height: 36 },
+        computedStyles: { cursor: 'default' }
+      });
+
+      expect(violations.some(v => v.rule === 'TAP_TARGET')).toBe(false);
+    });
   });
 
   describe('Rendered AI-Slop & Visual Integrity Detectors (Impeccable Companion)', () => {

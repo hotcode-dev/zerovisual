@@ -10,6 +10,7 @@ import type { DesignMdSpec } from './design-md-parser.js';
 
 export const ALLOWED_STYLE_PROPS = [
   'display',
+  'cursor',
   'position',
   'width',
   'height',
