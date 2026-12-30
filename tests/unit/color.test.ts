@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readRepoFile } from '../helpers/read-repo-file.js';
 import { HEX_COLOR_RE, extractColorsFromCssValue, parseColor } from '../../src/core/color.js';
-import { parseDesignMd } from '../../src/core/design-md-parser.js';
+import { parseDesignMd, diffDesignMdAgainstDom } from '../../src/core/design-md-parser.js';
 
 describe('HEX_COLOR_RE (shared hex token regex)', () => {
   it('is the single shared source for hex tokens', () => {
@@ -146,5 +146,57 @@ describe('parseColor (functional formats: alpha-token + percent-L helpers)', () 
     const indexSource = readRepoFile('src/index.ts');
     expect(indexSource).not.toContain('parseAlphaToken');
     expect(indexSource).not.toContain('parseMaybePercentToken');
+  });
+});
+
+describe('parseColor (signed hue/chroma per CSS Color 4)', () => {
+  it('hsl: negative hue parses to its positive equivalent, not the black fallback', () => {
+    // hsl(-30deg …) ≡ hsl(330deg …): hue is an <angle> and may be negative.
+    const parsed = parseColor('hsl(-30deg 60% 50%)');
+    expect(parsed).toEqual({ r: 204, g: 51, b: 128, a: 1 });
+    expect(parsed).toEqual(parseColor('hsl(330deg 60% 50%)'));
+    // Regression guard: the unsigned hue capture used to fall through to black.
+    expect(parsed).not.toEqual({ r: 0, g: 0, b: 0, a: 1 });
+  });
+
+  it('hsl: negative hue works in comma syntax and keeps hsla alpha', () => {
+    expect(parseColor('hsl(-30, 60%, 50%)')).toEqual(parseColor('hsl(330deg 60% 50%)'));
+    expect(parseColor('hsla(-30deg 60% 50% / 0.5)')).toEqual({ r: 204, g: 51, b: 128, a: 0.5 });
+  });
+
+  it('oklch: negative chroma parses to its positive-hue+180 equivalent, not black', () => {
+    // oklch(L -C H) ≡ oklch(L C H+180): chroma is a <number> and may be negative.
+    const parsed = parseColor('oklch(0.6 -0.05 200)');
+    expect(parsed).toEqual({ r: 156, g: 117, b: 116, a: 1 });
+    expect(parsed).toEqual(parseColor('oklch(0.6 0.05 20)'));
+    expect(parsed).not.toEqual({ r: 0, g: 0, b: 0, a: 1 });
+  });
+
+  it('oklch: negative hue (with deg) parses like its positive equivalent', () => {
+    expect(parseColor('oklch(0.6 -0.05 -160deg)')).toEqual(parseColor('oklch(0.6 0.05 20)'));
+  });
+});
+
+describe('DESIGN.md signed-component regression (negative hue/chroma)', () => {
+  it('parseDesignMd extracts negative-hue hsl and negative-chroma oklch into the palette', () => {
+    const spec = parseDesignMd('# Design\n- Brand: `hsl(-30deg 60% 50%)`\n- Accent: `oklch(0.6 -0.05 200)`');
+    const brand = spec.colors.find(c => c.raw === 'hsl(-30deg 60% 50%)');
+    const accent = spec.colors.find(c => c.raw === 'oklch(0.6 -0.05 200)');
+    expect(brand?.rgb).toEqual({ r: 204, g: 51, b: 128, a: 1 });
+    expect(accent?.rgb).toEqual({ r: 156, g: 117, b: 116, a: 1 });
+  });
+
+  it('diffDesignMdAgainstDom: correctly-rendered negative-hue brand color emits no drift', () => {
+    const spec = parseDesignMd('# Design\n- Brand: `hsl(-30deg 60% 50%)`');
+    // The browser resolves hsl(-30deg 60% 50%) to rgb(204, 51, 128).
+    const deltas = diffDesignMdAgainstDom(spec, { '.brand': { color: 'rgb(204, 51, 128)' } });
+    expect(deltas).toEqual([]);
+  });
+
+  it('diffDesignMdAgainstDom: true positives survive (off-palette color still drifts)', () => {
+    const spec = parseDesignMd('# Design\n- Brand: `hsl(-30deg 60% 50%)`');
+    const deltas = diffDesignMdAgainstDom(spec, { '.brand': { color: 'rgb(255, 0, 0)' } });
+    expect(deltas).toHaveLength(1);
+    expect(deltas[0]?.property).toBe('color');
   });
 });

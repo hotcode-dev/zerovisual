@@ -130,5 +130,73 @@ describe('Penpot Token Parser & Delta Comparator', () => {
       const deltas = diffPenpotAgainstDom(penpotNodes, domComputedStyles);
       expect(deltas).toHaveLength(0);
     });
+
+    it('should not emit a false positive for a negative-hue hsl fill rendered as its true rgb color', () => {
+      // Regression: the unsigned hue capture normalized hsl(-30deg …) to black,
+      // producing a spurious delta against correctly-rendered DOM colors.
+      const penpotNodes: PenpotNodeToken[] = [
+        {
+          id: 'brand',
+          selector: '#brand',
+          properties: {
+            fill: 'hsl(-30deg 60% 50%)'
+          }
+        }
+      ];
+
+      const domComputedStyles = {
+        // The browser resolves hsl(-30deg 60% 50%) ≡ hsl(330deg 60% 50%) to rgb(204, 51, 128).
+        '#brand': {
+          backgroundColor: 'rgb(204, 51, 128)'
+        }
+      };
+
+      const deltas = diffPenpotAgainstDom(penpotNodes, domComputedStyles);
+      expect(deltas).toHaveLength(0);
+    });
+
+    it('should still flag a true mismatch when the DOM renders black instead of the negative-hue fill', () => {
+      const penpotNodes: PenpotNodeToken[] = [
+        {
+          id: 'brand',
+          selector: '#brand',
+          properties: {
+            fill: 'hsl(-30deg 60% 50%)'
+          }
+        }
+      ];
+
+      const domComputedStyles = {
+        '#brand': {
+          backgroundColor: 'rgb(0, 0, 0)'
+        }
+      };
+
+      const deltas = diffPenpotAgainstDom(penpotNodes, domComputedStyles);
+      expect(deltas).toHaveLength(1);
+      expect(deltas[0]?.property).toBe('backgroundColor');
+      expect(deltas[0]?.expectedPenpot).toBe('hsl(-30deg 60% 50%)');
+    });
+
+    it('should not emit a false positive for a negative-chroma oklch stroke rendered as its true rgb color', () => {
+      const penpotNodes: PenpotNodeToken[] = [
+        {
+          id: 'chip',
+          selector: '#chip',
+          properties: {
+            stroke: 'oklch(0.6 -0.05 200)'
+          }
+        }
+      ];
+
+      const domComputedStyles = {
+        '#chip': {
+          stroke: 'rgb(156, 117, 116)'
+        }
+      };
+
+      const deltas = diffPenpotAgainstDom(penpotNodes, domComputedStyles);
+      expect(deltas).toHaveLength(0);
+    });
   });
 });
