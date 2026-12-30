@@ -1300,6 +1300,64 @@ describe('ZeroVisual CLI Commands Integration', () => {
       logSpy.mockRestore();
     });
 
+    it('review round 1 (Major #1): single-target --json + --compare carries the compare block — no output shape may silently drop a computed flag result', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const siteKey = baselineSiteKey('http://root.test');
+
+      // Run 1 (plain, single target): clean site -> baseline with empty rule counts.
+      await runDesignQaCommand({
+        url: 'http://root.test',
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        browserInstance: makeCompareMock({ screenshot, violations: [] }).browser as any
+      });
+      expect(loadBaseline(cliOutputDir, siteKey)!.pages[0]!.rules).toEqual({});
+
+      // Run 2 (single target + --json + --compare): violation introduced ->
+      // the single-target JSON shape carries the compare block with the
+      // expected rule-level deltas (the CI consumer of --json gets feedback).
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+      await runDesignQaCommand({
+        url: 'http://root.test',
+        compare: true,
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        json: true,
+        browserInstance: makeCompareMock({ screenshot }).browser as any
+      });
+      const out = jsonOut(logSpy);
+      logSpy.mockRestore();
+
+      expect(out.compare.hadBaseline).toBe(true);
+      expect(out.compare.pages).toHaveLength(1);
+      expect(out.compare.pages[0]!.url).toBe('http://root.test');
+      expect(out.compare.pages[0]!.added.length).toBeGreaterThan(0);
+      for (const d of out.compare.pages[0]!.added) {
+        expect(d.from).toBe(0);
+      }
+      // Latest-state semantics: the baseline was refreshed to the violating run.
+      expect(Object.keys(loadBaseline(cliOutputDir, siteKey)!.pages[0]!.rules).length).toBeGreaterThan(0);
+    });
+
+    it('review round 1 (Major #1): a plain single-target --json run emits no compare key (additive contract holds for the single shape too)', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser } = makeCompareMock({ screenshot, violations: [] });
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      await runDesignQaCommand({
+        url: 'http://root.test',
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        json: true,
+        browserInstance: browser as any
+      });
+
+      const out = jsonOut(logSpy);
+      expect('compare' in out).toBe(false);
+      expect(out.compare).toBeUndefined();
+      logSpy.mockRestore();
+    });
+
     it('AC2: a second --compare run against unchanged state reports empty/zero deltas (json + human)', async () => {
       const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
       const { browser } = makeCompareMock({ screenshot });

@@ -574,7 +574,10 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
     if (failedPages.length === 0) {
       if (options.json) {
         if (targets.length === 1 && crawlDepth === undefined) {
-          // Single-target --json shape: byte-for-byte backward compatible.
+          // Single-target --json shape: backward compatible. The `compare`
+          // key appears ONLY when --compare is set (review round 1, Major #1:
+          // no output shape may silently drop a computed flag result), so
+          // plain runs keep their exact byte-for-byte key set.
           console.log(
             JSON.stringify(
               {
@@ -587,6 +590,7 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
                 penpotDeltasCount: allPenpotDeltas.length,
                 designMdDeltasCount: allDesignMdDeltas.length,
                 suggestedImpeccableCommands,
+                ...(compare ? { compare } : {}),
                 heuristicViolations: allViolations,
                 penpotDeltas: allPenpotDeltas,
                 ...(allDesignMdDeltas.length > 0 ? { designMdDeltas: allDesignMdDeltas } : {}),
@@ -624,8 +628,8 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
           // discovered page, and carry a stdout-only `discovery` metadata field
           // (the on-disk design-qa-ready.json payload schema is unchanged).
           // Increment 3: `--compare` adds a `compare` key (per-page rule-level
-          // deltas + totals); the single-target --json shape above stays
-          // byte-for-byte unchanged (no compare key) per the pinned contract.
+          // deltas + totals) to BOTH --json shapes; without the flag the key
+          // set of each shape is unchanged (additive contract, AC5).
           console.log(
             JSON.stringify(
               {
