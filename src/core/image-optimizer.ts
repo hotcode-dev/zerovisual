@@ -56,13 +56,12 @@ export {
  */
 export function defaultDiffPixelMatcher(r: number, g: number, b: number, a: number): boolean {
   if (a === 0) return false;
-  // Standard red diff (e.g. pixelmatch red or #f43f5e)
-  const isRedDiff = r >= 190 && g <= 100 && b <= 120;
-  // Standard magenta / pink / rose diff (e.g. Playwright magenta #ff00ff, #ff007f, #e11d48)
-  const isMagentaDiff = r >= 190 && g <= 100 && b >= 100;
+  // Red (#f43f5e) and magenta/pink/rose (#ff00ff, #e11d48) diff markers
+  // all match r >= 190 && g <= 100 — a b-split would be tautological.
+  const isRedOrMagenta = r >= 190 && g <= 100;
   // General high-saturation red-dominant diff
   const isHighSatRed = r >= 180 && r - g >= 80 && r - b >= 60;
-  return isRedDiff || isMagentaDiff || isHighSatRed;
+  return isRedOrMagenta || isHighSatRed;
 }
 
 /**
