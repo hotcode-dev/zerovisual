@@ -225,6 +225,14 @@ npx zerovisual design-qa \
   --url http://localhost:3000 \
   --crawl 2 \
   --provider anthropic
+
+# Cross-run regression tracking: every run persists a per-site baseline
+# (<output>/baselines/<siteKey>.json); --compare diffs this run against it,
+# reports per-page added/fixed/worsened violations, then refreshes the
+# baseline (latest-state semantics). A first run skips the diff gracefully.
+npx zerovisual design-qa \
+  --url http://localhost:3000 \
+  --compare
 ```
 
 #### Mode C: Process Visual Regressions in CI (`zerovisual regression`)

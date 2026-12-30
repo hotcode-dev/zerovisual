@@ -8,6 +8,7 @@ import { runRegressionCommand } from '../../src/cli/commands/regression.js';
 import { runDesignQaCommand, designQaCommand } from '../../src/cli/commands/design-qa.js';
 import { runEstimateCommand } from '../../src/cli/commands/estimate.js';
 import { TriagePayloadSchema } from '../../src/core/schema.js';
+import { baselineSiteKey, baselineFileFor, loadBaseline } from '../../src/core/baseline.js';
 
 describe('ZeroVisual CLI Commands Integration', () => {
   const cliOutputDir = path.resolve(process.cwd(), './test-results-cli-test');
@@ -1179,5 +1180,366 @@ describe('ZeroVisual CLI Commands Integration', () => {
       logSpy.mockRestore();
       // 25-page audit headroom (see the capped JSON test above).
     }, 30000);
+  });
+
+  describe('runDesignQaCommand cross-run baseline & --compare (Increment 3)', () => {
+    // A violation-producing element (same shape as the Increment 2 crawl mock):
+    // off-grid padding + a 36x36 box, so the audit emits heuristic violations.
+    const compareViolationEl = {
+      selector: 'button#cta',
+      tagName: 'button',
+      isInteractive: true,
+      computedStyles: {
+        color: 'rgb(255, 255, 255)',
+        backgroundColor: 'rgb(0, 102, 204)',
+        padding: '13px',
+        fontSize: '16px',
+        lineHeight: '24px'
+      },
+      boundingBox: { x: 50, y: 50, width: 36, height: 36 }
+    };
+
+    /** Mock browser with per-run injectable violations + navigable failures. */
+    function makeCompareMock(opts: { screenshot: Buffer; violations?: any[]; failUrls?: Set<string> }) {
+      const violations = opts.violations ?? [compareViolationEl];
+      const browser = {
+        newPage: async () => ({
+          goto: async (url: string) => {
+            if (opts.failUrls?.has(url)) throw new Error('net::ERR_CONNECTION_REFUSED');
+          },
+          evaluate: async (_fn: any, args: any) => {
+            if (args?.selector !== undefined) {
+              return {
+                resolvedSelector: 'body',
+                tagName: 'body',
+                computedStyles: { display: 'block' },
+                boundingBox: { x: 0, y: 0, width: 800, height: 600 }
+              };
+            }
+            return violations;
+          },
+          locator: () => ({
+            first: () => ({ ariaSnapshot: async () => '- region "Main Content"' }),
+            ariaSnapshot: async () => '- region "Main Content"'
+          }),
+          screenshot: async () => opts.screenshot,
+          close: async () => {}
+        }),
+        close: async () => {}
+      };
+      return { browser };
+    }
+
+    /** Fake injected DiscoveryFetcher (hermetic — no browser, no network). */
+    function makeCompareCrawlFetcher(html: Record<string, string>) {
+      return {
+        fetchHtml: async (url: string) => html[url] ?? null,
+        fetchSitemap: async () => null
+      };
+    }
+
+    /** Pull the single JSON object out of captured console.log calls. */
+    function jsonOut(logSpy: ReturnType<typeof vi.spyOn>) {
+      const line = logSpy.mock.calls.map(c => String(c[0])).find(l => l.trim().startsWith('{'));
+      expect(line).toBeDefined();
+      return JSON.parse(line!);
+    }
+
+    it('AC1: --compare on a never-audited site skips the diff with a clear note, still writes the payload + a fresh baseline (exit 0)', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser } = makeCompareMock({ screenshot, violations: [] });
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      const payload = await runDesignQaCommand({
+        url: 'http://root.test',
+        compare: true,
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        browserInstance: browser as any
+      });
+
+      // Graceful first run: no throw, payload written, summary printed.
+      expect(payload.failures).toHaveLength(1);
+      expect(fs.existsSync(path.join(cliOutputDir, 'design-qa-ready.json'))).toBe(true);
+      const lines = logSpy.mock.calls.map(c => String(c[0]));
+      const siteKey = baselineSiteKey('http://root.test');
+      expect(
+        lines.some(
+          l => l.includes('no baseline — skipping compare') && l.includes(baselineFileFor(cliOutputDir, siteKey))
+        )
+      ).toBe(true);
+
+      // A fresh baseline was persisted for the site.
+      const baseline = loadBaseline(cliOutputDir, siteKey);
+      expect(baseline).not.toBeNull();
+      expect(baseline!.pages).toHaveLength(1);
+      expect(baseline!.pages[0]!.rules).toEqual({});
+      logSpy.mockRestore();
+    });
+
+    it('AC1 (json): first --compare run carries compare.hadBaseline=false in the multi-target shape; stdout stays one JSON object', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser } = makeCompareMock({ screenshot, violations: [] });
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      await runDesignQaCommand({
+        url: ['http://root.test', 'http://root.test/about'],
+        compare: true,
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        json: true,
+        browserInstance: browser as any
+      });
+
+      const lines = logSpy.mock.calls.map(c => String(c[0]));
+      expect(lines.every(l => l.trim().startsWith('{'))).toBe(true);
+      const out = jsonOut(logSpy);
+      expect(out.compare.hadBaseline).toBe(false);
+      expect(out.compare.pages).toEqual([]);
+      expect(out.compare.totals).toEqual({ added: 0, fixed: 0, worsened: 0 });
+      logSpy.mockRestore();
+    });
+
+    it('AC2: a second --compare run against unchanged state reports empty/zero deltas (json + human)', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser } = makeCompareMock({ screenshot });
+      const urls = ['http://root.test', 'http://root.test/about'];
+
+      // Run 1 (plain): persists the baseline (Assumption 1: every successful run).
+      await runDesignQaCommand({
+        url: urls,
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        browserInstance: makeCompareMock({ screenshot }).browser as any
+      });
+
+      // Run 2 (human --compare): identical state -> "no changes" line.
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+      await runDesignQaCommand({
+        url: urls,
+        compare: true,
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        browserInstance: browser as any
+      });
+      const lines = logSpy.mock.calls.map(c => String(c[0]));
+      expect(lines.some(l => l.includes('no changes vs baseline (0 added, 0 fixed, 0 worsened)'))).toBe(true);
+      logSpy.mockRestore();
+
+      // Run 3 (json --compare): compare block present with zero deltas.
+      const logSpy2 = vi.spyOn(console, 'log').mockImplementation(() => {});
+      await runDesignQaCommand({
+        url: urls,
+        compare: true,
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        json: true,
+        browserInstance: browser as any
+      });
+      const out = jsonOut(logSpy2);
+      expect(out.compare.hadBaseline).toBe(true);
+      expect(out.compare.pages).toEqual([]);
+      expect(out.compare.totals).toEqual({ added: 0, fixed: 0, worsened: 0 });
+      logSpy2.mockRestore();
+    });
+
+    it('AC3 (added): a deliberate violation introduced between runs is reported as added on the correct page (human line)', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const siteKey = baselineSiteKey('http://root.test');
+
+      // Run 1: clean site -> baseline with empty rule counts.
+      await runDesignQaCommand({
+        url: 'http://root.test',
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        browserInstance: makeCompareMock({ screenshot, violations: [] }).browser as any
+      });
+      expect(loadBaseline(cliOutputDir, siteKey)!.pages[0]!.rules).toEqual({});
+
+      // Run 2: violation introduced -> --compare reports it as added, rule-level.
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+      await runDesignQaCommand({
+        url: 'http://root.test',
+        compare: true,
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        browserInstance: makeCompareMock({ screenshot }).browser as any
+      });
+      const lines = logSpy.mock.calls.map(c => String(c[0]));
+      logSpy.mockRestore();
+
+      // The added rule set + counts equal the refreshed baseline's counts (from 0).
+      const ruleCounts = loadBaseline(cliOutputDir, siteKey)!.pages[0]!.rules;
+      expect(Object.keys(ruleCounts).length).toBeGreaterThan(0);
+      const addedLine = lines.find(l => l.includes('added:'))!;
+      expect(addedLine).toBeDefined();
+      expect(addedLine).toContain('http://root.test');
+      for (const [rule, count] of Object.entries(ruleCounts)) {
+        expect(addedLine).toContain(`${rule}(0->${count})`);
+      }
+      expect(lines.some(l => l.includes('totals:'))).toBe(true);
+    });
+
+    it('AC3 (fixed) + AC4: fixing violations reports them as fixed, refreshes the baseline to the latest run, and the payload schema is unchanged', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const urls = ['http://root.test', 'http://root.test/about'];
+      const siteKey = baselineSiteKey('http://root.test');
+
+      // Run 1: both pages carry violations -> baseline records the rule counts.
+      await runDesignQaCommand({
+        url: urls,
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        browserInstance: makeCompareMock({ screenshot }).browser as any
+      });
+      const baselineBefore = loadBaseline(cliOutputDir, siteKey)!;
+      const rulesBefore = Object.keys(baselineBefore.pages[0]!.rules);
+      expect(rulesBefore.length).toBeGreaterThan(0);
+
+      // Run 2: violations fixed -> --compare reports every recorded rule fixed (to = 0).
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+      await runDesignQaCommand({
+        url: urls,
+        compare: true,
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        json: true,
+        browserInstance: makeCompareMock({ screenshot, violations: [] }).browser as any
+      });
+      const out = jsonOut(logSpy);
+      logSpy.mockRestore();
+
+      expect(out.compare.hadBaseline).toBe(true);
+      expect(out.compare.pages).toHaveLength(2);
+      for (const page of out.compare.pages) {
+        expect(page.added).toEqual([]);
+        expect(page.worsened).toEqual([]);
+        expect(page.fixed).toHaveLength(rulesBefore.length);
+        for (const rule of rulesBefore) {
+          expect(page.fixed).toContainEqual(expect.objectContaining({ rule, to: 0 }));
+        }
+      }
+      expect(out.compare.totals.fixed).toBe(2 * rulesBefore.length);
+
+      // Latest-state semantics: the on-disk baseline now reflects the FIXED run.
+      const baselineAfter = loadBaseline(cliOutputDir, siteKey)!;
+      for (const page of baselineAfter.pages) {
+        expect(page.rules).toEqual({});
+      }
+
+      // Backward compatibility: the on-disk payload schema is unchanged.
+      const content = JSON.parse(fs.readFileSync(path.join(cliOutputDir, 'design-qa-ready.json'), 'utf-8'));
+      TriagePayloadSchema.parse(content);
+    });
+
+    it('AC3 (nit #3): a partial run persists only successful pages; the next full run reports the missing page as added (no false "removed")', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const siteKey = baselineSiteKey('http://root.test');
+
+      // Run 1 (plain): /miss fails to navigate -> loud-fail, but the successful
+      // page's payload + baseline sidecar are still written (Assumption 14).
+      await expect(
+        runDesignQaCommand({
+          url: ['http://root.test', 'http://root.test/miss'],
+          outputDir: cliOutputDir,
+          provider: 'openai',
+          browserInstance: makeCompareMock({ screenshot, failUrls: new Set(['http://root.test/miss']) }).browser as any
+        })
+      ).rejects.toThrow(/1 of 2 page\(s\) failed to navigate/);
+
+      const partialBaseline = loadBaseline(cliOutputDir, siteKey)!;
+      expect(partialBaseline.pages.map(p => p.url)).toEqual(['http://root.test/']);
+
+      // Run 2 (full, --compare): /miss reappears -> reported as added (specified
+      // latest-state behavior), while the unchanged successful page stays quiet.
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+      await runDesignQaCommand({
+        url: ['http://root.test', 'http://root.test/miss'],
+        compare: true,
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        json: true,
+        browserInstance: makeCompareMock({ screenshot }).browser as any
+      });
+      const out = jsonOut(logSpy);
+      logSpy.mockRestore();
+
+      expect(out.compare.hadBaseline).toBe(true);
+      expect(out.compare.pages).toHaveLength(1);
+      expect(out.compare.pages[0]!.url).toBe('http://root.test/miss');
+      expect(out.compare.pages[0]!.added.length).toBeGreaterThan(0);
+      for (const d of out.compare.pages[0]!.added) {
+        expect(d.from).toBe(0);
+      }
+    });
+
+    it('AC5: a plain run (no --compare) emits no compare key — the additive baseline sidecar is the only new artifact', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const { browser } = makeCompareMock({ screenshot, violations: [] });
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      await runDesignQaCommand({
+        url: ['http://root.test', 'http://root.test/about'],
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        json: true,
+        browserInstance: browser as any
+      });
+
+      const out = jsonOut(logSpy);
+      // "Behave as before" = the --json key set is unchanged (no compare key);
+      // the baseline sidecar is additive and expected (Assumption 1) — this
+      // test must NOT assert "no new files appear" (review Major #1b).
+      expect('compare' in out).toBe(false);
+      expect(out.compare).toBeUndefined();
+      expect(fs.existsSync(baselineFileFor(cliOutputDir, baselineSiteKey('http://root.test')))).toBe(true);
+      logSpy.mockRestore();
+    });
+
+    it('nit #4: --compare --crawl shares the per-site baseline via post-discovery origins (crawl and non-crawl runs hit the same sidecar)', async () => {
+      const screenshot = await makePng(800, 600, { r: 240, g: 240, b: 240 });
+      const fetcher = makeCompareCrawlFetcher({ 'http://root.test': '<a href="/about">About</a>' });
+
+      // Run 1: crawl, plain -> baseline keyed by the seed's origin.
+      await runDesignQaCommand({
+        url: 'http://root.test',
+        crawlDepth: 1,
+        crawlFetcher: fetcher,
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        browserInstance: makeCompareMock({ screenshot, violations: [] }).browser as any
+      });
+      const siteKey = baselineSiteKey('http://root.test');
+      expect(fs.existsSync(baselineFileFor(cliOutputDir, siteKey))).toBe(true);
+      expect(loadBaseline(cliOutputDir, siteKey)!.pages.map(p => p.url)).toEqual([
+        'http://root.test/',
+        'http://root.test/about'
+      ]);
+
+      // Run 2: crawl + --compare -> the same baseline is found and diffed.
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+      await runDesignQaCommand({
+        url: 'http://root.test',
+        crawlDepth: 1,
+        crawlFetcher: fetcher,
+        compare: true,
+        outputDir: cliOutputDir,
+        provider: 'openai',
+        json: true,
+        browserInstance: makeCompareMock({ screenshot, violations: [] }).browser as any
+      });
+      const out = jsonOut(logSpy);
+      logSpy.mockRestore();
+      expect(out.compare.hadBaseline).toBe(true);
+      expect(out.compare.pages).toEqual([]);
+      expect(out.discovery.source).toBe('crawl');
+    });
+
+    it('the compare arg is a boolean defaulting to false (plain runs pass compare: false — AC5 additive)', () => {
+      const args = designQaCommand.args as Record<string, any>;
+      expect(args.compare).toBeDefined();
+      expect(args.compare.type).toBe('boolean');
+      expect(args.compare.default).toBe(false);
+    });
   });
 });

@@ -33,6 +33,17 @@ import {
   type DiscoveryFetcher,
   type DiscoveryResult
 } from '../../core/site-discovery.js';
+import {
+  baselineSiteKey,
+  baselineFileFor,
+  loadBaseline,
+  writeBaseline,
+  countViolationsByRule,
+  computeBaselineDeltas,
+  type CompareResult,
+  type PageRuleCounts,
+  type RuleDelta
+} from '../../core/baseline.js';
 
 export interface DesignQaOptions {
   /**
@@ -64,6 +75,18 @@ export interface DesignQaOptions {
    * builds a default browser-backed fetcher from the already-launched browser.
    */
   crawlFetcher?: DiscoveryFetcher;
+  /**
+   * Cross-run regression tracking (Increment 3): diff this run against the
+   * site's persisted baseline (`<outputDir>/baselines/<siteKey>.json`) and
+   * report per-page added/fixed/worsened heuristic-violation deltas in the
+   * human summary and the `--json` multi-target shape. The baseline is
+   * refreshed to the current run after comparison (latest-state semantics).
+   * A run with no prior baseline skips the diff with a clear note and still
+   * persists a fresh baseline (graceful first run, exit 0). The sidecar is
+   * written on EVERY run with at least one successful page — `--compare` or
+   * not — so a later compare always has something to diff against.
+   */
+  compare?: boolean;
 }
 
 export const DEFAULT_DESIGN_VIEWPORTS = [
@@ -182,6 +205,35 @@ function createDefaultDiscoveryFetcher(browser: Browser): DiscoveryFetcher {
       }
     }
   };
+}
+
+/**
+ * Human `--compare` lines (printed only in non-`--json` mode, after the audit
+ * summary — `--json` stdout must stay a single parseable JSON object, so the
+ * same info rides the multi-target `compare` key instead). The first-run case
+ * carries the pinned "no baseline — skipping compare" note (AC1).
+ */
+function formatCompareLines(compare: CompareResult, baselineFile: string): string[] {
+  if (!compare.hadBaseline) {
+    return [
+      `[ZeroVisual] design-qa --compare: no baseline — skipping compare (fresh baseline persisted at ${baselineFile}).`
+    ];
+  }
+  if (compare.pages.length === 0) {
+    return [`[ZeroVisual] design-qa --compare: no changes vs baseline (0 added, 0 fixed, 0 worsened).`];
+  }
+  const fmt = (deltas: RuleDelta[]): string => deltas.map(d => `${d.rule}(${d.from}->${d.to})`).join(', ');
+  const lines = compare.pages.map(page => {
+    const parts: string[] = [];
+    if (page.added.length > 0) parts.push(`added: ${fmt(page.added)}`);
+    if (page.fixed.length > 0) parts.push(`fixed: ${fmt(page.fixed)}`);
+    if (page.worsened.length > 0) parts.push(`worsened: ${fmt(page.worsened)}`);
+    return `[ZeroVisual] design-qa --compare: ${page.url}: ${parts.join('; ')}.`;
+  });
+  lines.push(
+    `[ZeroVisual] design-qa --compare: totals: ${compare.totals.added} added, ${compare.totals.fixed} fixed, ${compare.totals.worsened} worsened.`
+  );
+  return lines;
 }
 
 export async function runDesignQaCommand(options: DesignQaOptions): Promise<TriagePayload> {
@@ -486,6 +538,33 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
     fs.mkdirSync(outputDir, { recursive: true });
     fs.writeFileSync(outputFile, JSON.stringify(validated, null, 2), 'utf-8');
 
+    // Increment 3: cross-run baseline. EVERY run with at least one successful
+    // page persists the current per-page rule counts as the site's latest
+    // baseline (latest-state semantics; plain runs included, so a later
+    // --compare always has something to diff against). `--compare` loads the
+    // previous baseline BEFORE the refresh and diffs against it; a failed page
+    // is absent from `failures`, so a partial run persists only the successful
+    // pages (a page missing from an earlier partial run reappears as `added`
+    // on the next full run — specified latest-state behavior).
+    const siteKey = baselineSiteKey(targets[0]!);
+    const baselineFile = baselineFileFor(outputDir, siteKey);
+    const perPageRules: PageRuleCounts[] = failures.map(f => ({
+      url: f.filePath,
+      ruleCounts: countViolationsByRule(f.designContext?.heuristicViolations ?? [])
+    }));
+    let compare: CompareResult | undefined;
+    if (options.compare) {
+      const previous = loadBaseline(outputDir, siteKey);
+      compare = previous
+        ? computeBaselineDeltas(previous, perPageRules)
+        : { siteKey, hadBaseline: false, pages: [], totals: { added: 0, fixed: 0, worsened: 0 } };
+    }
+    writeBaseline(outputDir, siteKey, perPageRules);
+    // Human compare lines ride the non-`--json` summaries only (the `--json`
+    // stdout stays a single parseable JSON object; the multi-target shape
+    // carries the same info as the `compare` key).
+    const compareLines = compare && !options.json ? formatCompareLines(compare, baselineFile) : [];
+
     const suggestedImpeccableCommands = Array.from(
       new Set(allViolations.map(v => v.suggestedCommand).filter((cmd): cmd is string => Boolean(cmd)))
     );
@@ -544,6 +623,9 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
           // Crawl runs (--crawl) always use this multi shape even for a single
           // discovered page, and carry a stdout-only `discovery` metadata field
           // (the on-disk design-qa-ready.json payload schema is unchanged).
+          // Increment 3: `--compare` adds a `compare` key (per-page rule-level
+          // deltas + totals); the single-target --json shape above stays
+          // byte-for-byte unchanged (no compare key) per the pinned contract.
           console.log(
             JSON.stringify(
               {
@@ -562,6 +644,7 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
                       }
                     }
                   : {}),
+                ...(compare ? { compare } : {}),
                 totalViolations: allViolations.length,
                 heuristicViolations: allViolations,
                 penpotDeltas: allPenpotDeltas,
@@ -574,12 +657,14 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
           );
         }
       } else if (targets.length === 1 && crawlDepth === undefined) {
-        // Single-target human line: byte-for-byte backward compatible. Crawl
-        // runs always take the multi "N page(s)" shape (AC1 ties them to the
-        // Increment 1 aggregation) even when discovery yields one page.
+        // Single-target human line: byte-for-byte backward compatible (without
+        // --compare). Crawl runs always take the multi "N page(s)" shape (AC1
+        // ties them to the Increment 1 aggregation) even when discovery yields
+        // one page.
         console.log(
           `[ZeroVisual] Design QA audit complete for ${targets[0]}. Violations: ${allViolations.length}, Penpot deltas: ${allPenpotDeltas.length}, DESIGN.md deltas: ${allDesignMdDeltas.length}. Wrote: ${outputFile}`
         );
+        for (const line of compareLines) console.log(line);
       } else {
         // This block only runs when failedPages.length === 0, so every entry is
         // status 'ok' — a partial failure suppresses this summary and loud-fails
@@ -588,6 +673,7 @@ export async function runDesignQaCommand(options: DesignQaOptions): Promise<Tria
         console.log(
           `[ZeroVisual] Design QA audit complete for ${targets.length} page(s): ${perPageList}. Total: ${allViolations.length} violations, ${allPenpotDeltas.length} Penpot deltas, ${allDesignMdDeltas.length} DESIGN.md deltas. Wrote: ${outputFile}`
         );
+        for (const line of compareLines) console.log(line);
       }
       // Every page succeeded: hand the validated payload back to the caller.
       return validated;
@@ -643,6 +729,12 @@ export const designQaCommand = defineCommand({
       description:
         'Automatically discover same-origin pages from the --url seed(s): sitemap-first (<origin>/sitemap.xml), then a bounded BFS link crawl up to this many hops (positive integer, e.g. --crawl 2). Capped at 25 pages.'
     },
+    compare: {
+      type: 'boolean',
+      default: false,
+      description:
+        'Cross-run regression tracking: diff against the persisted per-site baseline (<outputDir>/baselines/<siteKey>.json) and report per-page added/fixed/worsened heuristic violations, then refresh the baseline to this run. A first run with no baseline skips the diff with a note and persists a fresh baseline.'
+    },
     output: {
       type: 'string',
       alias: 'o',
@@ -678,7 +770,10 @@ export const designQaCommand = defineCommand({
       json: args.json,
       // The `crawl` arg has NO default (unlike maxCrops): undefined means "no
       // discovery" so explicit runs stay byte-for-byte compatible (nit #2).
-      crawlDepth: rawCrawl !== undefined ? Number(String(rawCrawl)) : undefined
+      crawlDepth: rawCrawl !== undefined ? Number(String(rawCrawl)) : undefined,
+      // Boolean arg with default false: always defined, so plain runs pass
+      // `compare: false` and every existing behavior is unchanged (AC5).
+      compare: args.compare
     });
   }
 });
